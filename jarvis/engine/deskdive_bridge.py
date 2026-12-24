@@ -861,9 +861,12 @@ class DeskDiveLiveClient:
 
             sock = paths.socket_path()
             if sock.exists():
-                conn = ipc.ClientConn(str(sock), timeout=0.8)
+                conn = ipc.ClientConn(str(sock))
                 try:
-                    reply = conn.request({"cmd": "decision_test", "text": sample}, timeout=2.0)
+                    if conn.connect(timeout=0.8):
+                        reply = conn.request({"cmd": "decision_test", "text": sample}, timeout=4.0)
+                    else:
+                        reply = None
                 finally:
                     conn.close()
                 if isinstance(reply, dict) and reply.get("ok"):

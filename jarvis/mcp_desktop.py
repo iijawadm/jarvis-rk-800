@@ -542,9 +542,12 @@ def _call_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
             try:
                 from . import ipc, paths
 
-                conn = ipc.ClientConn(str(paths.socket_path()), timeout=1.5)
+                conn = ipc.ClientConn(str(paths.socket_path()))
                 try:
-                    reply = conn.request({"cmd": "decision_test", "text": sample}, timeout=3.0)
+                    if conn.connect(timeout=1.5):
+                        reply = conn.request({"cmd": "decision_test", "text": sample}, timeout=5.0)
+                    else:
+                        reply = None
                 finally:
                     conn.close()
                 if isinstance(reply, dict) and reply.get("ok"):

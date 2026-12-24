@@ -1162,8 +1162,8 @@ class SettingsWindow(Adw.PreferencesWindow):
                     text = "Package installed · weights not cached yet (use Setup Wizard)"
                 else:
                     text = "Heuristic fallback active (optional `laya` package not installed)"
-                conn = ClientConn(str(paths.socket_path()), timeout=1.0)
-                reply = conn.request({"cmd": "decision_status"}, timeout=1.5)
+                conn = ClientConn(str(paths.socket_path()))
+                reply = conn.request({"cmd": "decision_status"}, timeout=1.5) if conn.connect(timeout=1.0) else None
                 conn.close()
                 if isinstance(reply, dict) and reply.get("ok"):
                     state_lbl = "Ready" if reply.get("ready") else ("Loading…" if reply.get("loading") else "Standby")
@@ -1183,8 +1183,8 @@ class SettingsWindow(Adw.PreferencesWindow):
             sample = "Open Vivaldi and search YouTube"
             msg = "Test unavailable"
             try:
-                conn = ClientConn(str(paths.socket_path()), timeout=1.5)
-                reply = conn.request({"cmd": "decision_test", "text": sample}, timeout=5.0)
+                conn = ClientConn(str(paths.socket_path()))
+                reply = conn.request({"cmd": "decision_test", "text": sample}, timeout=5.0) if conn.connect(timeout=1.0) else None
                 conn.close()
                 if isinstance(reply, dict) and reply.get("ok"):
                     msg = (
