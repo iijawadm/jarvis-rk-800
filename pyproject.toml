@@ -1,0 +1,48 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "jarvis-rk-800"
+version = "5.1.0"
+description = "Bilingual (English/Arabic) Linux AI Companion with Laya System-1 Decision Model, Accelerated Tine & DeskDive Desktop Control, OpenCode + Local Ollama Brain, Obsidian Mind & GTK4 Setup Wizard"
+readme = "README.md"
+license = {text = "Apache-2.0"}
+requires-python = ">=3.11"
+keywords = ["jarvis", "ai-assistant", "linux", "wayland", "gtk4", "laya", "opencode", "ollama", "obsidian"]
+dependencies = [
+    "Pillow>=10.0",
+    "numpy>=1.24",
+    "edge-tts>=6.1",
+]
+
+[project.optional-dependencies]
+laya = [
+    "laya>=0.3.5",
+    "torch>=2.2",
+    "transformers>=4.40",
+    "safetensors>=0.4",
+]
+voice = [
+    "faster-whisper>=1.0",
+    "vosk>=0.3.45",
+]
+phone = [
+    "fastapi>=0.110",
+    "uvicorn>=0.27",
+]
+dev = [
+    "pytest>=8.0",
+]
+
+[project.scripts]
+jarvis-rk-800-gui = "jarvis.ui.app:main"
+jarvis-rk-800-engine = "jarvis.engine.daemon:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["jarvis*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

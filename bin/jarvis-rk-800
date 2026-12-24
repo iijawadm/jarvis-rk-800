@@ -1,0 +1,231 @@
+#!/usr/bin/env bash
+# Jarvis RK 800 – unified CLI wrapper.
+# Sends commands to the running engine over its private Unix socket.
+
+set -uo pipefail
+
+PROJ_DIR="${JARVIS_RK800_DIR:-$HOME/jarvis-rk-800}"
+SOCKET="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/jarvis-rk-800/engine.sock"
+PY="$PROJ_DIR/.venv/bin/python"
+
+usage() {
+    cat <<'USAGE'
+Usage: jarvis-rk-800 <command> [args...]
+
+Engine commands:
+  talk              Activate voice listening once
+  ask "text"        Send a typed query and print the answer
+  say "text" [lang] Speak text (lang: en|ar)
+  pause             Pause wake-word + listening
+  resume            Resume wake-word + listening
+  mute              Mute Jarvis spoken voice
+  unmute            Unmute Jarvis spoken voice
+  stop              Stop current action / speech
+  status            Show engine status (JSON)
+  timers            List active timers
+  heartbeat [cmd]   Run hourly heartbeat now, or 'add <task>' / 'list'
+  start             Start the engine systemd user service
+  restart           Restart the engine systemd user service
+  quit              Shut down the engine cleanly
+
+Other:
+  setup             Run the first-launch wizard
+  gui               Show the main window (ensures engine is running)
+  tray              Start the GNOME AppIndicator tray
+  close             Close tray/window and stop the engine
+  engine            Run the engine in the foreground (debugging)
+USAGE
+}
+
+ensure_engine() {
+    if command -v systemctl >/dev/null 2>&1; then
+        systemctl --user start --no-block \
+            jarvis-rk-800.service \
+            jarvis-rk-800-tray.service \
+            jarvis-vcursor.service \
+            jarvis-phone.service >/dev/null 2>&1 || true
+        if [[ ! -S "$SOCKET" ]]; then
+            for _ in 1 2 3 4 5 6 7 8 9 10; do
+                [[ -S "$SOCKET" ]] && return 0
+                sleep 0.25
+            done
+        fi
+    fi
+    return 0
+}
+
+# ipc <mode> <json-payload>
+#   mode=status  -> wait for the status reply
+#   mode=timers  -> wait for the timers reply
+#   mode=ask     -> wait for the assistant transcript (or an error)
+#   mode=quick   -> wait for the first ack/error, at most 2 s
+ipc() {
+    local mode="$1" payload="$2"
+    if [[ ! -S "$SOCKET" ]]; then
+        echo "Engine socket not found at $SOCKET" >&2
+        echo "Is the engine running? Start it with: jarvis-rk-800 start" >&2
+        return 1
+    fi
+    JARVIS_PAYLOAD="$payload" JARVIS_SOCKET="$SOCKET" JARVIS_MODE="$mode" "$PY" - <<'PYCODE'
+import json, os, socket, sys, time
+
+mode = os.environ["JARVIS_MODE"]
+path = os.environ["JARVIS_SOCKET"]
+payload = os.environ["JARVIS_PAYLOAD"]
+
+sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+sock.settimeout(120 if mode == "ask" else 10)
+buf = b""
+deadline = time.monotonic() + (120 if mode == "ask" else 2)
+sock.connect(path)
+sock.sendall((payload + "\n").encode())
+
+def lines():
+    global buf
+    while True:
+        nl = buf.find(b"\n")
+        if nl >= 0:
+            line, buf = buf[:nl], buf[nl + 1:]
+            yield line
+            continue
+        try:
+            chunk = sock.recv(65536)
+        except socket.timeout:
+            return
+        if not chunk:
+            return
+        buf += chunk
+
+try:
+    for raw in lines():
+        try:
+            msg = json.loads(raw)
+        except Exception:
+            continue
+        t = msg.get("type")
+
+        if mode == "status":
+            if t == "status":
+                print(json.dumps(msg, ensure_ascii=False))
+                break
+        elif mode == "timers":
+            if t == "timers":
+                print(json.dumps(msg, ensure_ascii=False))
+                break
+        elif mode == "ask":
+            if t == "transcript" and msg.get("role") == "assistant":
+                print(msg.get("text", ""))
+                break
+            if t == "error":
+                print(json.dumps(msg, ensure_ascii=False), file=sys.stderr)
+                sys.exit(1)
+            if time.monotonic() > deadline:
+                print(json.dumps({"error": "timed out waiting for an answer"}), file=sys.stderr)
+                sys.exit(1)
+        else:  # quick
+            if t in ("ack", "error", "paused", "resumed", "reloaded", "setting", "heartbeat"):
+                print(json.dumps(msg, ensure_ascii=False))
+                break
+            if time.monotonic() > deadline:
+                break
+finally:
+    sock.close()
+PYCODE
+}
+
+build_json() {
+    "$PY" - "$@" <<'PYCODE'
+import json, sys
+cmd = sys.argv[1]
+if cmd == "quit":
+    cmd = "shutdown"
+msg = {"cmd": cmd}
+if cmd == "ask":
+    msg["text"] = " ".join(sys.argv[2:])
+elif cmd == "say":
+    msg["text"] = sys.argv[2] if len(sys.argv) > 2 else ""
+    msg["lang"] = sys.argv[3] if len(sys.argv) > 3 else "en"
+print(json.dumps(msg))
+PYCODE
+}
+
+run_module() {
+    local mod="$1"; shift
+    PYTHONPATH="$PROJ_DIR" exec "$PY" -m "$mod" "$@"
+}
+
+case "${1:-}" in
+    status)
+        ipc status "$(build_json status)"
+        ;;
+    timers)
+        ipc timers "$(build_json timers)"
+        ;;
+    heartbeat)
+        shift
+        sub="${1:-run}"
+        shift || true
+        payload=$("$PY" - "$sub" "$@" <<'PYCODE'
+import json, sys
+sub = sys.argv[1]
+msg = {"cmd": "heartbeat", "sub": sub}
+if sub == "add":
+    msg["text"] = " ".join(sys.argv[2:])
+print(json.dumps(msg))
+PYCODE
+)
+        ipc quick "$payload"
+        ;;
+    ask)
+        ipc ask "$(build_json "$@")"
+        ;;
+    talk|pause|resume|stop|reload|quit)
+        ipc quick "$(build_json "$1")"
+        ;;
+    mute)
+        ipc quick '{"cmd":"set","section":"voice","key":"speak","value":false}'
+        ipc quick '{"cmd":"stop"}' >/dev/null 2>&1 || true
+        ;;
+    unmute)
+        ipc quick '{"cmd":"set","section":"voice","key":"speak","value":true}'
+        ;;
+    say)
+        ipc quick "$(build_json "$@")"
+        ;;
+    start)
+        systemctl --user start jarvis-rk-800.service
+        ;;
+    restart)
+        systemctl --user restart jarvis-rk-800.service
+        ;;
+    setup)
+        ensure_engine
+        GDK_BACKEND=x11 run_module jarvis.ui.app --setup
+        ;;
+    gui)
+        ensure_engine
+        if ! pgrep -f 'jarvis[.]tray' >/dev/null 2>&1; then
+            nohup "$PROJ_DIR/bin/jarvis-tray" >/dev/null 2>&1 &
+        fi
+        GDK_BACKEND=x11 run_module jarvis.ui.app
+        ;;
+    tray)
+        shift
+        exec "$PROJ_DIR/bin/jarvis-tray" "$@"
+        ;;
+    close)
+        shift
+        exec "$PROJ_DIR/bin/jarvis-close" "$@"
+        ;;
+    engine)
+        run_module jarvis.engine.daemon --foreground
+        ;;
+    ""|-h|--help|help)
+        usage
+        ;;
+    *)
+        echo "Unknown command: $1" >&2
+        usage
+        exit 1
+        ;;
+esac

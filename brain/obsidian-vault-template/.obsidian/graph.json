@@ -1,0 +1,21 @@
+{
+  "collapse-filter": false,
+  "search": "",
+  "showTags": true,
+  "showAttachments": false,
+  "hideUnresolved": false,
+  "showOrphans": true,
+  "collapse-color-groups": false,
+  "colorGroups": [
+    { "query": "tag:#index", "color": { "a": 1, "rgb": 3718648 } },
+    { "query": "tag:#architecture", "color": { "a": 1, "rgb": 5814783 } },
+    { "query": "tag:#decision", "color": { "a": 1, "rgb": 16096779 } },
+    { "query": "tag:#project", "color": { "a": 1, "rgb": 3466353 } },
+    { "query": "tag:#learning", "color": { "a": 1, "rgb": 11032319 } },
+    { "query": "tag:#preference", "color": { "a": 1, "rgb": 16023585 } },
+    { "query": "tag:#daily", "color": { "a": 1, "rgb": 9743028 } }
+  ],
+  "showArrow": true,
+  "nodeSizeMultiplier": 1.2,
+  "linkDistance": 180
+}

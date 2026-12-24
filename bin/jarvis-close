@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Close JARVIS RK 800 tray/window and stop its engine service.
+# The Free-LLM Router is intentionally left running.
+set -uo pipefail
+
+STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/jarvis-rk-800"
+PID_FILE="$STATE_DIR/tray.pid"
+closed_any=0
+
+# Close the indicator using its PID file first.
+if [[ -f "$PID_FILE" ]]; then
+    pid="$(tr -dc '0-9' < "$PID_FILE" 2>/dev/null || true)"
+    if [[ -n "$pid" ]] && kill -0 "$pid" 2>/dev/null; then
+        kill -TERM "$pid" 2>/dev/null || true
+        closed_any=1
+    fi
+fi
+
+# Catch stale tray processes without matching this script itself.
+for pid in $(pgrep -f 'jarvis[.]tray' 2>/dev/null || true); do
+    if [[ "$pid" != "$$" ]] && kill -0 "$pid" 2>/dev/null; then
+        kill -TERM "$pid" 2>/dev/null || true
+        closed_any=1
+    fi
+done
+
+# Close any open GUI window.
+for pid in $(pgrep -f 'jarvis[.]ui[.]app' 2>/dev/null || true); do
+    if [[ "$pid" != "$$" ]] && kill -0 "$pid" 2>/dev/null; then
+        kill -TERM "$pid" 2>/dev/null || true
+        closed_any=1
+    fi
+done
+
+# Stop the tray and engine services if systemd knows about them.
+if systemctl --user stop jarvis-rk-800-tray.service >/dev/null 2>&1; then
+    closed_any=1
+fi
+if systemctl --user stop jarvis-rk-800.service >/dev/null 2>&1; then
+    closed_any=1
+fi
+
+if [[ $closed_any -eq 1 ]]; then
+    echo "Jarvis closed. Free-LLM Router was left running."
+else
+    echo "Jarvis was already closed. Free-LLM Router was left running."
+fi

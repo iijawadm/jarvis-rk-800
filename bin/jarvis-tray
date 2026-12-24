@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Start the JARVIS RK 800 GNOME AppIndicator tray.
+set -uo pipefail
+
+PROJ_DIR="${JARVIS_RK800_DIR:-$HOME/jarvis-rk-800}"
+PY="$PROJ_DIR/.venv/bin/python"
+
+if [[ ! -x "$PY" ]]; then
+    echo "Missing Python environment: $PY" >&2
+    exit 1
+fi
+
+cd "$PROJ_DIR" || exit 1
+exec env PYTHONPATH="$PROJ_DIR" "$PY" -m jarvis.tray "$@"

@@ -1,0 +1,70 @@
+# Jarvis RK 800 v5.1 — Example Configuration
+# Copy to ~/.config/jarvis-rk-800/config.toml (or run the interactive Setup Wizard!).
+
+[app]
+user_name = "User"
+close_hides_window = true
+start_minimized = false
+orb_enabled = true
+language_ui = "en"
+setup_complete = false
+desktop_engine = "tine" # "tine" | "deskdive"
+
+[obsidian]
+vault_path = "" # empty -> ~/Documents/Obsidian Vault
+brain_folder = "Jarvis Brain"
+auto_sync = true
+
+[decision]
+enabled = true
+engine = "laya"                  # "laya" | "heuristic" | "off"
+model = "convaiinnovations/laya"
+subfolder = "multilingual"
+device = "auto"                  # "auto" (VRAM-safe) | "cpu" | "cuda"
+min_vram_mb = 1800
+confidence_threshold = 0.60
+risk_threshold = 0.62
+prewarm = true
+
+[orb]
+style = "face"                   # "face" (EMO OLED Eyes) | "orb" (Liquid Glass sphere)
+size = 132
+fps = 30
+opacity = 0.96
+palette = "cyan"                 # "cyan" | "teal" | "amber" | "mono"
+always_on_top = true
+
+[voice]
+languages = ["en", "ar"]
+default_language = "en"
+auto_detect = true
+speak = true
+tts_provider = "edge"            # Zero-key default: "edge" | "voicebox" | "gemini" | "groq" | "fish" | "piper"
+stt_provider = "local"           # Zero-key default: "local" | "groq" | "auto"
+stt_model = "small"
+edge_voice_en = "en-GB-RyanNeural"
+edge_voice_ar = "ar-SA-HamedNeural"
+
+[brain]
+primary = "mimo"                 # "mimo" (OpenCode free pool) | "free_llm" | "local"
+online_enabled = true
+opencode_agent = "build"
+opencode_follow_active = true
+mediator_enabled = true
+zero_thinking = true
+fallback_enabled = true
+memory_context_enabled = true
+history_turns = 8
+max_reply_sentences = 3
+
+[local]
+model = "qwen3-vl:4b"
+url = "http://127.0.0.1:11434"
+device = "gpu"
+num_ctx = 4096
+tools_enabled = true
+
+[safety]
+confirm_high_risk = true
+confirm_timeout = 30.0
+allow_shell = false

@@ -1,0 +1,602 @@
+/* Jarvis RK 800 v5.0 – Fluid Glass GTK4/Adwaita Theme */
+
+/* --- Orb window ---------------------------------------------------------- */
+window.orb-window {
+    background-color: transparent;
+    background-image: none;
+    box-shadow: none;
+    border: none;
+    outline: none;
+}
+
+.orb-drawing {
+    background-color: transparent;
+    background-image: none;
+}
+
+.orb-transcript {
+    font-size: 11px;
+    color: white;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);
+}
+
+/* --- Fluid Glass Window Shell -------------------------------------------- */
+window.jarvis-window {
+    background-color: rgba(13, 17, 26, 0.90);
+    background-image: linear-gradient(
+        145deg,
+        rgba(28, 42, 66, 0.34) 0%,
+        rgba(13, 17, 26, 0.92) 48%,
+        rgba(10, 22, 34, 0.94) 100%
+    );
+}
+
+headerbar.fluid-header {
+    background-color: rgba(255, 255, 255, 0.03);
+    background-image: linear-gradient(
+        180deg,
+        rgba(255, 255, 255, 0.06) 0%,
+        rgba(255, 255, 255, 0.01) 100%
+    );
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.jarvis-wordmark {
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    font-size: 14px;
+    color: rgba(244, 248, 255, 0.95);
+}
+
+.glass-sep {
+    background-color: rgba(255, 255, 255, 0.08);
+}
+
+/* --- Sidebar ------------------------------------------------------------- */
+.sidebar-button {
+    min-height: 40px;
+    border-radius: 12px;
+    padding: 0 14px;
+    font-weight: 500;
+    color: rgba(236, 242, 252, 0.86);
+    border: 1px solid transparent;
+    transition: background-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+                border-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+                box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.sidebar-button:hover {
+    background-color: rgba(255, 255, 255, 0.075);
+    border-color: rgba(255, 255, 255, 0.12);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+.sidebar-button:checked,
+.sidebar-button:active {
+    background-color: rgba(56, 189, 248, 0.14);
+    border-color: rgba(125, 211, 252, 0.26);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14),
+                0 2px 6px rgba(0, 0, 0, 0.16);
+    color: #e0f2fe;
+    font-weight: 600;
+}
+
+/* --- Fluid Glass Cards --------------------------------------------------- */
+.glass-card {
+    background-color: rgba(255, 255, 255, 0.048);
+    background-image: linear-gradient(
+        160deg,
+        rgba(255, 255, 255, 0.085) 0%,
+        rgba(255, 255, 255, 0.025) 45%,
+        rgba(14, 165, 233, 0.02) 100%
+    );
+    border: 1px solid rgba(255, 255, 255, 0.11);
+    border-radius: 18px;
+    padding: 18px 20px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16),
+                0 10px 28px rgba(0, 0, 0, 0.28);
+    transition: border-color 200ms cubic-bezier(0.22, 1, 0.36, 1),
+                box-shadow 200ms cubic-bezier(0.22, 1, 0.36, 1),
+                background-color 200ms ease;
+}
+
+.glass-card:hover {
+    border-color: rgba(125, 211, 252, 0.24);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24),
+                0 14px 34px rgba(0, 0, 0, 0.34);
+}
+
+.vision-frame {
+    background-color: rgba(4, 8, 14, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.13);
+    border-radius: 18px;
+    padding: 5px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14),
+                0 12px 32px rgba(0, 0, 0, 0.36);
+}
+
+.hub-title {
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    color: rgba(246, 250, 255, 0.96);
+}
+
+.section-eyebrow {
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.10em;
+    color: rgba(196, 214, 236, 0.62);
+}
+
+.telemetry-line {
+    font-size: 12.5px;
+    color: rgba(214, 228, 246, 0.76);
+}
+
+.mono-dim {
+    font-family: monospace;
+    font-size: 11.5px;
+    color: rgba(196, 214, 236, 0.64);
+}
+
+/* --- Status Dot ---------------------------------------------------------- */
+.status-dot {
+    font-size: 14px;
+    margin-top: 4px;
+}
+
+.status-idle {
+    color: #38bdf8;
+    text-shadow: 0 0 4px rgba(56, 189, 248, 0.28);
+}
+
+.status-live {
+    color: #34d399;
+    text-shadow: 0 0 5px rgba(52, 211, 153, 0.34);
+}
+
+.status-error {
+    color: #f87171;
+    text-shadow: 0 0 4px rgba(248, 113, 113, 0.28);
+}
+
+/* --- Relay Activity Rows ------------------------------------------------- */
+.relay-row {
+    background-color: rgba(255, 255, 255, 0.036);
+    border: 1px solid rgba(255, 255, 255, 0.075);
+    border-radius: 12px;
+    padding: 10px 14px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09);
+}
+
+.relay-key {
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0.09em;
+    color: rgba(186, 206, 232, 0.54);
+}
+
+.relay-val {
+    font-size: 13px;
+    color: rgba(244, 248, 255, 0.94);
+}
+
+.notice-banner {
+    background-color: rgba(245, 158, 11, 0.14);
+    border: 1px solid rgba(251, 191, 36, 0.30);
+    color: #fde68a;
+    border-radius: 12px;
+    padding: 10px 14px;
+    font-size: 12.5px;
+}
+
+/* --- Fluid Glass Pills & Inputs (HarmonyOS × HyperOS Low-Glow) ----------- */
+.glass-pill {
+    border-radius: 999px;
+    min-height: 36px;
+    padding: 0 16px;
+    font-weight: 600;
+    color: rgba(238, 245, 255, 0.92);
+    background-color: rgba(255, 255, 255, 0.068);
+    background-image: none;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    transition: background-color 160ms ease,
+                border-color 160ms ease,
+                box-shadow 160ms ease;
+}
+
+.glass-pill:hover {
+    background-color: rgba(255, 255, 255, 0.115);
+    border-color: rgba(255, 255, 255, 0.20);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16),
+                0 2px 8px rgba(0, 0, 0, 0.16);
+}
+
+.glass-pill:active {
+    background-color: rgba(255, 255, 255, 0.09);
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.22);
+}
+
+window.jarvis-window button.suggested-action,
+window.fluid-settings button.suggested-action,
+button.suggested-action.glass-pill {
+    border-radius: 999px;
+    background-color: rgba(34, 140, 224, 0.30);
+    background-image: linear-gradient(
+        180deg,
+        rgba(64, 168, 245, 0.36) 0%,
+        rgba(24, 126, 212, 0.30) 100%
+    );
+    border: 1px solid rgba(125, 205, 255, 0.38);
+    color: #eef7ff;
+    font-weight: 600;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.20),
+                0 2px 6px rgba(0, 0, 0, 0.18);
+}
+
+window.jarvis-window button.suggested-action:hover,
+window.fluid-settings button.suggested-action:hover,
+button.suggested-action.glass-pill:hover {
+    background-color: rgba(46, 156, 238, 0.42);
+    background-image: linear-gradient(
+        180deg,
+        rgba(84, 182, 252, 0.46) 0%,
+        rgba(34, 140, 224, 0.40) 100%
+    );
+    border-color: rgba(162, 222, 255, 0.48);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24),
+                0 3px 10px rgba(0, 0, 0, 0.22);
+}
+
+window.jarvis-window button.suggested-action:active,
+window.fluid-settings button.suggested-action:active,
+button.suggested-action.glass-pill:active {
+    background-color: rgba(24, 124, 208, 0.38);
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.24);
+}
+
+button.destructive-action.glass-pill {
+    background-color: rgba(239, 68, 68, 0.18);
+    background-image: none;
+    border-color: rgba(248, 113, 113, 0.34);
+    color: #fecaca;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10);
+}
+
+button.destructive-action.glass-pill:hover {
+    background-color: rgba(239, 68, 68, 0.28);
+    border-color: rgba(248, 113, 113, 0.48);
+}
+
+.glass-icon-btn {
+    background-color: rgba(255, 255, 255, 0.068);
+    background-image: none;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    color: rgba(238, 245, 255, 0.90);
+}
+
+.glass-icon-btn:hover {
+    background-color: rgba(255, 255, 255, 0.12);
+    border-color: rgba(255, 255, 255, 0.20);
+}
+
+.glass-entry {
+    border-radius: 999px;
+    min-height: 38px;
+    padding: 0 14px;
+    background-color: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10);
+}
+
+.glass-entry:focus-within {
+    border-color: rgba(125, 198, 255, 0.42);
+    box-shadow: 0 0 0 1.5px rgba(56, 189, 248, 0.14);
+}
+
+/* --- About Card ---------------------------------------------------------- */
+.about-card {
+    padding: 36px 48px;
+    border-radius: 24px;
+    min-width: 340px;
+}
+
+.about-icon-ring {
+    padding: 12px;
+    border-radius: 26px;
+    background-color: rgba(56, 189, 248, 0.08);
+    border: 1px solid rgba(125, 211, 252, 0.20);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16),
+                0 4px 14px rgba(0, 0, 0, 0.24);
+}
+
+.about-title {
+    font-size: 24px;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    color: rgba(248, 251, 255, 0.98);
+}
+
+.version-pill {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    padding: 5px 14px;
+    border-radius: 999px;
+    background-color: rgba(56, 189, 248, 0.16);
+    border: 1px solid rgba(125, 211, 252, 0.30);
+    color: #bae6fd;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+.about-credit {
+    font-size: 14px;
+    font-weight: 500;
+    color: rgba(218, 230, 246, 0.82);
+    margin-top: 4px;
+}
+
+/* --- Fluid Glass Settings Window (100% unified with main window) --------- */
+window.fluid-settings headerbar {
+    background-color: rgba(255, 255, 255, 0.03);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10);
+}
+
+window.fluid-settings list.boxed-list {
+    background-color: rgba(255, 255, 255, 0.045);
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    border-radius: 16px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.13),
+                0 8px 24px rgba(0, 0, 0, 0.24);
+}
+
+window.fluid-settings list.boxed-list > row {
+    background-color: transparent;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+window.fluid-settings list.boxed-list > row:last-child {
+    border-bottom: none;
+}
+
+window.fluid-settings preferencesgroup > box > box > label.heading {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    color: rgba(238, 246, 255, 0.92);
+}
+
+/* Unify every standard button, switch, slider & spinbutton inside Settings */
+window.fluid-settings list.boxed-list row button:not(.flat):not(.suggested-action):not(.destructive-action):not(.circular):not(.toggle):not(.engine-seg-btn) {
+    border-radius: 999px;
+    background-color: rgba(255, 255, 255, 0.068);
+    background-image: none;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    color: rgba(238, 245, 255, 0.92);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.11);
+}
+
+window.fluid-settings list.boxed-list row button:not(.flat):not(.suggested-action):not(.destructive-action):not(.circular):not(.toggle):not(.engine-seg-btn):hover {
+    background-color: rgba(255, 255, 255, 0.115);
+    border-color: rgba(255, 255, 255, 0.20);
+}
+
+window.fluid-settings switch {
+    background-color: rgba(255, 255, 255, 0.12);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    box-shadow: none;
+}
+
+window.fluid-settings switch:checked {
+    background-color: rgba(42, 152, 234, 0.62);
+    border-color: rgba(125, 205, 255, 0.42);
+    box-shadow: none;
+}
+
+window.fluid-settings scale highlight {
+    background-color: rgba(56, 178, 242, 0.72);
+    box-shadow: none;
+}
+
+window.fluid-settings scale slider {
+    background-color: #eef6ff;
+    border: 1px solid rgba(125, 205, 255, 0.45);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.28);
+}
+
+/* --- Orb Right-Click Fluid Glass Context Menu ---------------------------- */
+popover.orb-context-menu > contents {
+    background-color: rgba(14, 21, 35, 0.92);
+    background-image: linear-gradient(
+        165deg,
+        rgba(30, 48, 76, 0.42) 0%,
+        rgba(12, 18, 30, 0.94) 100%
+    );
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 16px;
+    padding: 6px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14),
+                0 10px 28px rgba(0, 0, 0, 0.44);
+}
+
+popover.orb-context-menu > arrow {
+    background-color: rgba(14, 21, 35, 0.92);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+button.orb-menu-item {
+    min-height: 26px;
+    padding: 2px 10px;
+    border-radius: 8px;
+    color: rgba(238, 245, 255, 0.92);
+    font-weight: 500;
+    font-size: 12.5px;
+    border: 1px solid transparent;
+}
+
+button.orb-menu-item:hover {
+    background-color: rgba(255, 255, 255, 0.09);
+    border-color: rgba(255, 255, 255, 0.12);
+}
+
+button.orb-menu-chip {
+    min-height: 26px;
+    padding: 2px 7px;
+    border-radius: 8px;
+    font-size: 11.5px;
+    color: rgba(226, 238, 252, 0.88);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    background-color: rgba(255, 255, 255, 0.04);
+}
+
+button.orb-menu-chip:hover {
+    background-color: rgba(56, 178, 242, 0.20);
+    border-color: rgba(125, 205, 255, 0.34);
+    color: #ffffff;
+}
+
+/* --- General controls ---------------------------------------------------- */
+preferencesgroup > actionrow {
+    margin-top: 2px;
+    margin-bottom: 2px;
+}
+
+scrollbar {
+    min-width: 8px;
+    min-height: 8px;
+}
+
+scrollbar slider {
+    min-width: 8px;
+    min-height: 8px;
+    border-radius: 4px;
+    background-color: rgba(255, 255, 255, 0.22);
+}
+
+scrollbar slider:hover {
+    background-color: rgba(255, 255, 255, 0.40);
+}
+
+switch {
+    min-width: 48px;
+    min-height: 26px;
+}
+
+dropdown {
+    min-width: 180px;
+}
+
+spinbutton {
+    min-width: 80px;
+}
+
+scale {
+    min-width: 200px;
+}
+
+/* --- Desktop Control Engine (Fluid Glass Switcher & Badges) -------------- */
+.engine-switcher-card {
+    padding: 12px 14px;
+}
+
+.engine-card-title {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: rgba(246, 250, 255, 0.96);
+}
+
+.engine-segmented {
+    background-color: rgba(6, 12, 20, 0.52);
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    border-radius: 14px;
+    padding: 4px;
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+.engine-seg-btn {
+    min-height: 38px;
+    border-radius: 10px;
+    padding: 0 14px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: rgba(214, 228, 246, 0.74);
+    background-color: transparent;
+    border: 1px solid transparent;
+    box-shadow: none;
+    transition: background-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+                border-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+                color 180ms ease,
+                box-shadow 180ms ease;
+}
+
+.engine-seg-btn:hover {
+    background-color: rgba(255, 255, 255, 0.06);
+    color: rgba(244, 248, 255, 0.94);
+}
+
+.engine-seg-btn:checked {
+    background-image: linear-gradient(
+        180deg,
+        rgba(56, 178, 242, 0.24) 0%,
+        rgba(20, 134, 212, 0.18) 100%
+    );
+    border-color: rgba(125, 205, 255, 0.34);
+    color: #e6f4ff;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16),
+                0 2px 6px rgba(0, 0, 0, 0.18);
+}
+
+.engine-badge {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    padding: 3px 10px;
+    border-radius: 999px;
+}
+
+.engine-badge-ok {
+    background-color: rgba(16, 185, 129, 0.16);
+    border: 1px solid rgba(52, 211, 153, 0.38);
+    color: #6ee7b7;
+}
+
+.engine-badge-warn {
+    background-color: rgba(245, 158, 11, 0.16);
+    border: 1px solid rgba(251, 191, 36, 0.38);
+    color: #fde68a;
+}
+
+.engine-pill-active {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    padding: 4px 11px;
+    border-radius: 999px;
+    background-color: rgba(56, 189, 248, 0.16);
+    border: 1px solid rgba(125, 211, 252, 0.36);
+    color: #bae6fd;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
+.vision-engine-pill {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    padding: 3px 11px;
+    border-radius: 999px;
+    background-color: rgba(56, 189, 248, 0.15);
+    border: 1px solid rgba(125, 211, 252, 0.32);
+    color: #bae6fd;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
+.glass-pill-sm {
+    min-height: 30px;
+    padding: 0 12px;
+    font-size: 12px;
+}

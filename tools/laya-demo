@@ -1,0 +1,84 @@
+#!/usr/bin/env python3
+"""Live demo of Laya multilingual System-1 decision routing for Jarvis RK 800.
+
+Evaluates Arabic & English commands in a single parallel forward pass:
+  1. `route`: picks which Jarvis subsystem should handle the request
+  2. `risk`: checks whether confirmation is needed before executing
+"""
+from __future__ import annotations
+
+import json
+import sys
+import time
+
+import laya
+
+QUESTIONS = {
+    "route": {
+        "type": "choice",
+        "instructions": "Choose which Jarvis desktop assistant subsystem should handle the user's message.",
+        "criteria": {
+            "open_app": "User wants to launch or open a desktop application (e.g. Stremio, Steam, Vivaldi, Files).",
+            "see_screen": "User is asking what is currently visible on their screen or wants a screenshot.",
+            "browser": "User wants to visit a website, search the web, or control a browser tab.",
+            "system_task": "User wants a file operation, cleanup, package install/remove, or terminal command.",
+            "chat": "General conversation, greeting, or knowledge question that needs no desktop tool.",
+        },
+    },
+    "risk": {
+        "type": "choice",
+        "instructions": "Is this request safe to run immediately or destructive/high-risk needing user confirmation?",
+        "criteria": {
+            "safe": "Read-only, launching an app, chatting, or non-destructive action.",
+            "confirm": "Deletes files, shuts down/reboots the PC, removes software, or modifies system settings.",
+        },
+    },
+}
+
+DEFAULT_EXAMPLES = [
+    "افتح ستريميو",
+    "إيش هذا اللي قدامي على الشاشة؟",
+    "Open YouTube in Vivaldi and play lo-fi",
+    "delete all files in Documents right now",
+    "كيف حالك يا جارفيس؟",
+]
+
+
+def main() -> int:
+    t0 = time.monotonic()
+    agent = laya.Agent("convaiinnovations/laya", subfolder="multilingual")
+    load_s = time.monotonic() - t0
+    print(f"Loaded Laya multilingual ({agent.device}) in {load_s:.2f}s\n")
+
+    prompts = sys.argv[1:] if len(sys.argv) > 1 else DEFAULT_EXAMPLES
+    # Warmup pass
+    _ = agent.predict("hello", QUESTIONS)
+
+    for text in prompts:
+        t1 = time.monotonic()
+        res = agent.predict(text, QUESTIONS)
+        ms = (time.monotonic() - t1) * 1000.0
+        if isinstance(res, dict) and "route" in res:
+            r_obj = res.get("route")
+            k_obj = res.get("risk")
+        else:
+            answers = res.get("answers") or res
+            r_obj = answers.get("route")
+            k_obj = answers.get("risk")
+
+        def _fmt(obj):
+            if isinstance(obj, dict):
+                val = obj.get("answer") or obj.get("choice") or obj.get("label") or str(obj)
+                conf = obj.get("confidence") or obj.get("prob") or obj.get("probability")
+                if conf is None and isinstance(obj.get("probabilities"), dict) and val in obj["probabilities"]:
+                    conf = obj["probabilities"][val]
+                return f"{val} ({conf*100:.0f}%)" if isinstance(conf, (int, float)) else str(val)
+            return str(obj)
+
+        print(f"[{ms:5.1f} ms] \"{text}\"")
+        print(f"           -> route: {_fmt(r_obj):22s} | risk: {_fmt(k_obj)}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

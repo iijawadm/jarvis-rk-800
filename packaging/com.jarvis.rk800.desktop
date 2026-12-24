@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Jarvis RK 800
+GenericName=AI Desktop Companion
+Comment=Bilingual Linux AI Companion with Laya System-1, OpenCode, Ollama, Tine/DeskDive & Obsidian Mind
+Exec=jarvis-rk-800 gui
+Icon=com.jarvis.rk800
+Terminal=false
+Categories=Utility;Office;Development;
+Keywords=AI;Assistant;Voice;Jarvis;Wayland;Obsidian;OpenCode;
+StartupNotify=true
+StartupWMClass=com.jarvis.rk800

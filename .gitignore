@@ -1,0 +1,26 @@
+# Private runtime & personal data — NEVER commit!
+MEMORY.md
+memory.md
+soul.md
+secrets.env
+phone_token
+*.env
+*.bak
+*.log
+*.apk
+*.apk.idsig
+android-app/
+flutter_app/
+fb-search-*.jpg
+status.md
+spike/
+test-website/
+.playwright-mcp/
+.pytest_cache/
+.venv/
+__pycache__/
+*.pyc
+dist/
+build/
+*.AppImage
+AppDir/
