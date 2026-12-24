@@ -116,13 +116,24 @@ class FluidGlassLayer(Gtk.DrawingArea):
 
 
 class JarvisApp(Adw.Application):
-    def __init__(self, cfg: dict, open_setup: bool = False, force_show: bool = False):
+    def __init__(
+        self,
+        cfg: dict,
+        open_setup: bool = False,
+        force_show: bool = False,
+        initial_tab: str = "hub",
+        open_pill: bool = False,
+    ):
         super().__init__(application_id=APP_ID, flags=0)
         self.cfg = cfg
         self.orb = None
         self._main_window: Gtk.ApplicationWindow | None = None
         self._settings_win: SettingsWindow | None = None
         self._glass_layer: FluidGlassLayer | None = None
+        self._skydive_panel = None
+        self._skydive_pill = None
+        self._initial_tab = initial_tab if initial_tab in ("hub", "skydive", "vision", "memory", "about") else "hub"
+        self._open_pill = open_pill
 
         # Hub widgets
         self._status_dot: Gtk.Label | None = None
@@ -163,8 +174,18 @@ class JarvisApp(Adw.Application):
     # ------------------------------------------------------------------
     def do_activate(self):
         load_css()
+        try:
+            from ..skydive.ui import load_skydive_css
+
+            load_skydive_css()
+        except Exception as exc:
+            print(f"[ui] skydive css unavailable: {exc}", file=sys.stderr)
         if self._main_window:
             self.show_main_window()
+            if self._initial_tab != "hub" and self._initial_tab in self._nav_buttons:
+                self._nav_buttons[self._initial_tab].set_active(True)
+            if self._open_pill:
+                self._open_skydive_pill()
             return
 
         # Open cleanly in foreground (never hide silently in background);
@@ -174,6 +195,11 @@ class JarvisApp(Adw.Application):
         self._start_status_poll()
         self._start_push_listener()
         self._refresh_opencode_sessions()
+
+        if self._initial_tab != "hub" and self._initial_tab in self._nav_buttons:
+            self._nav_buttons[self._initial_tab].set_active(True)
+        if self._open_pill:
+            self._open_skydive_pill()
 
         if self._open_setup or not self.cfg.get("app", {}).get("setup_complete", False):
             self.show_main_window()
@@ -281,6 +307,18 @@ class JarvisApp(Adw.Application):
             except Exception:
                 pass
             self._deskdive = None
+        if self._skydive_panel is not None:
+            try:
+                self._skydive_panel.shutdown()
+            except Exception:
+                pass
+            self._skydive_panel = None
+        if self._skydive_pill is not None:
+            try:
+                self._skydive_pill.destroy()
+            except Exception:
+                pass
+            self._skydive_pill = None
         if self.orb:
             try:
                 self.orb.shutdown()
@@ -342,6 +380,7 @@ class JarvisApp(Adw.Application):
         nav = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
         for label, name in [
             ("Voice Hub", "hub"),
+            ("Skydive", "skydive"),
             ("Live Vision", "vision"),
             ("Memory", "memory"),
             ("About", "about"),
@@ -366,6 +405,12 @@ class JarvisApp(Adw.Application):
         open_settings_btn.add_css_class("sidebar-button")
         open_settings_btn.connect("clicked", lambda *_: self._open_settings())
         sidebar.append(open_settings_btn)
+
+        float_skydive_btn = Gtk.Button(label="Float Skydive")
+        float_skydive_btn.add_css_class("flat")
+        float_skydive_btn.add_css_class("sidebar-button")
+        float_skydive_btn.connect("clicked", lambda *_: self._open_skydive_pill())
+        sidebar.append(float_skydive_btn)
 
         call_phone_btn = Gtk.Button(label="Ring My Phone")
         call_phone_btn.add_css_class("flat")
@@ -412,11 +457,16 @@ class JarvisApp(Adw.Application):
         root.append(self._stack)
 
         self._stack.add_titled(self._build_voice_hub(), "hub", "Voice Hub")
+        self._stack.add_titled(self._build_skydive_page(), "skydive", "Skydive")
         self._stack.add_titled(self._build_live_vision(), "vision", "Live Vision")
         self._stack.add_titled(self._build_memory(), "memory", "Memory")
         self._stack.add_titled(self._build_about(), "about", "About")
         self._stack.set_visible_child_name("hub")
         self._nav_buttons["hub"].set_active(True)
+
+        key_ctrl = Gtk.EventControllerKey()
+        key_ctrl.connect("key-pressed", self._on_window_key)
+        win.add_controller(key_ctrl)
 
         win.connect("close-request", self._on_close_request)
         self._main_window = win
@@ -435,6 +485,50 @@ class JarvisApp(Adw.Application):
         if name == "vision":
             # Start DeskDive Live Vision immediately the instant the user clicks it
             self._auto_start_live_vision()
+        elif name == "skydive" and self._skydive_panel is not None:
+            GLib.idle_add(self._skydive_panel.focus_entry)
+
+    def _on_window_key(self, _ctrl, keyval: int, _keycode: int, state: Gdk.ModifierType) -> bool:
+        if (
+            self._stack is not None
+            and self._stack.get_visible_child_name() == "skydive"
+            and self._skydive_panel is not None
+        ):
+            return self._skydive_panel.handle_key(keyval, state)
+        return False
+
+    def _build_skydive_page(self) -> Gtk.Widget:
+        from ..skydive.ui import SkydivePanel
+
+        scroll = Gtk.ScrolledWindow()
+        scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        scroll.set_vexpand(True)
+
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16)
+        box.set_margin_top(22)
+        box.set_margin_bottom(22)
+        box.set_margin_start(24)
+        box.set_margin_end(24)
+        scroll.set_child(box)
+
+        panel = SkydivePanel(embedded=True, on_popout=self._open_skydive_pill)
+        self._skydive_panel = panel
+        box.append(panel)
+        return scroll
+
+    def _open_skydive_pill(self) -> None:
+        if self._skydive_pill is not None:
+            self._skydive_pill.present()
+            return
+        from ..skydive.ui import SkydiveWindow, load_skydive_css
+
+        load_skydive_css()
+        pill = SkydiveWindow(self, on_closed=self._on_skydive_pill_closed)
+        self._skydive_pill = pill
+        pill.present()
+
+    def _on_skydive_pill_closed(self) -> None:
+        self._skydive_pill = None
 
     def _on_close_request(self, win):
         self._quit_all()
@@ -480,6 +574,18 @@ class JarvisApp(Adw.Application):
             except Exception:
                 pass
             self._deskdive = None
+        if self._skydive_panel is not None:
+            try:
+                self._skydive_panel.shutdown()
+            except Exception:
+                pass
+            self._skydive_panel = None
+        if self._skydive_pill is not None:
+            try:
+                self._skydive_pill.destroy()
+            except Exception:
+                pass
+            self._skydive_pill = None
         if self.orb:
             try:
                 self.orb.shutdown()
@@ -895,41 +1001,6 @@ class JarvisApp(Adw.Application):
         self._vision_pic.set_can_shrink(True)
         frame_wrap.append(self._vision_pic)
         box.append(frame_wrap)
-
-        # Live DeskDive action & result banner (always visible when running or finished)
-        self._vision_output = Gtk.Label(label="", xalign=0, wrap=True, selectable=True)
-        self._vision_output.add_css_class("relay-row")
-        self._vision_output.set_visible(False)
-        box.append(self._vision_output)
-
-        act_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-        act_row.add_css_class("command-bar")
-
-        self._vision_entry = Gtk.Entry(
-            placeholder_text="Tell Live Vision what to do (e.g. Open YouTube, click, scroll)…"
-        )
-        self._vision_entry.set_hexpand(True)
-        self._vision_entry.add_css_class("glass-entry")
-        self._vision_entry.connect("activate", self._on_deskdive_run_submit)
-        act_row.append(self._vision_entry)
-
-        send_btn = Gtk.Button(label="Send")
-        send_btn.add_css_class("suggested-action")
-        send_btn.add_css_class("glass-pill")
-        send_btn.connect("clicked", self._on_deskdive_run_submit)
-        act_row.append(send_btn)
-
-        click_btn = Gtk.Button(label="Find & Click")
-        click_btn.add_css_class("glass-pill")
-        click_btn.connect("clicked", self._on_visual_click_submit)
-        act_row.append(click_btn)
-
-        stop_btn = Gtk.Button(label="Stop")
-        stop_btn.add_css_class("destructive-action")
-        stop_btn.add_css_class("glass-pill")
-        stop_btn.connect("clicked", self._on_deskdive_stop)
-        act_row.append(stop_btn)
-        box.append(act_row)
 
         self._vision_loading = False
 
@@ -1428,10 +1499,21 @@ class JarvisApp(Adw.Application):
 # entry point
 # ----------------------------------------------------------------------
 def main(argv: list[str] | None = None) -> int:
+    os.environ.setdefault("GSK_RENDERER", "cairo")
+    os.environ.setdefault("VK_DRIVER_FILES", "/dev/null")
+    os.environ.setdefault("VK_ICD_FILENAMES", "/dev/null")
+
     argv = list(sys.argv[1:] if argv is None else argv)
     ap = argparse.ArgumentParser(prog="jarvis-rk-800-gui")
     ap.add_argument("--setup", action="store_true", help="open the first-launch wizard")
     ap.add_argument("--show", action="store_true", help="show the main window on launch")
+    ap.add_argument(
+        "--tab",
+        choices=["hub", "skydive", "vision", "memory", "about"],
+        default="hub",
+        help="initial sidebar tab to open",
+    )
+    ap.add_argument("--skydive-pill", action="store_true", help="also open the floating Skydive pill")
     args, _unknown = ap.parse_known_args(argv)
 
     rkconfig.write_default_if_missing()
@@ -1439,7 +1521,13 @@ def main(argv: list[str] | None = None) -> int:
     for w in warnings:
         print(f"[config] {w}", file=sys.stderr)
 
-    app = JarvisApp(cfg, open_setup=args.setup, force_show=args.show)
+    app = JarvisApp(
+        cfg,
+        open_setup=args.setup,
+        force_show=args.show,
+        initial_tab=args.tab,
+        open_pill=args.skydive_pill,
+    )
     return app.run([sys.argv[0]])
 
 

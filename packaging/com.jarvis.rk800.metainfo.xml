@@ -8,9 +8,10 @@
   <description>
     <p>
       Jarvis RK 800 is an open-source, bilingual (English and Arabic) Linux AI desktop companion
-      built with GTK4 and Libadwaita. It combines the Laya System-1 decision model for fast routing
-      and high-risk safety confirmation with OpenCode, Free-LLM Auto Router, and local Ollama models,
-      accelerated Tine and DeskDive GNOME Wayland desktop automation, and an Obsidian Mind knowledge graph.
+      built with GTK4 and Libadwaita. It combines integrated Skydive visual/voice desktop control
+      powered by the Laya System-1 fast-path decision and safety engine with OpenCode, Free-LLM
+      Auto Router, and local Ollama models, accelerated Tine and DeskDive GNOME Wayland desktop
+      automation, and an Obsidian Mind knowledge graph.
     </p>
   </description>
   <launchable type="desktop-id">com.jarvis.rk800.desktop</launchable>

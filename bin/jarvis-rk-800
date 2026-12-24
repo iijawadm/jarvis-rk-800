@@ -7,6 +7,10 @@ set -uo pipefail
 PROJ_DIR="${JARVIS_RK800_DIR:-$HOME/jarvis-rk-800}"
 SOCKET="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/jarvis-rk-800/engine.sock"
 PY="$PROJ_DIR/.venv/bin/python"
+export PATH="$HOME/.local/bin:$PATH"
+export GSK_RENDERER="${GSK_RENDERER:-cairo}"
+export VK_DRIVER_FILES="${VK_DRIVER_FILES:-/dev/null}"
+export VK_ICD_FILENAMES="${VK_ICD_FILENAMES:-/dev/null}"
 
 usage() {
     cat <<'USAGE'
@@ -30,7 +34,8 @@ Engine commands:
 
 Other:
   setup             Run the first-launch wizard
-  gui               Show the main window (ensures engine is running)
+  gui [--tab name]  Show the main window (tabs: hub, skydive, vision, memory, about)
+  skydive [args]    Launch floating Skydive pill or run --run "goal" / --version
   tray              Start the GNOME AppIndicator tray
   close             Close tray/window and stop the engine
   engine            Run the engine in the foreground (debugging)
@@ -203,11 +208,16 @@ PYCODE
         GDK_BACKEND=x11 run_module jarvis.ui.app --setup
         ;;
     gui)
+        shift
         ensure_engine
         if ! pgrep -f 'jarvis[.]tray' >/dev/null 2>&1; then
             nohup "$PROJ_DIR/bin/jarvis-tray" >/dev/null 2>&1 &
         fi
-        GDK_BACKEND=x11 run_module jarvis.ui.app
+        GDK_BACKEND=x11 run_module jarvis.ui.app "$@"
+        ;;
+    skydive)
+        shift
+        run_module jarvis.skydive "$@"
         ;;
     tray)
         shift

@@ -7,6 +7,10 @@ DEPS_DIR="$APPDIR/usr/lib/python-deps"
 
 export JARVIS_RK800_DIR="$SHARE_DIR"
 export PYTHONPATH="$SHARE_DIR${DEPS_DIR:+:$DEPS_DIR}${PYTHONPATH:+:$PYTHONPATH}"
+export PATH="$HOME/.local/bin:$PATH"
+export GSK_RENDERER="${GSK_RENDERER:-cairo}"
+export VK_DRIVER_FILES="${VK_DRIVER_FILES:-/dev/null}"
+export VK_ICD_FILENAMES="${VK_ICD_FILENAMES:-/dev/null}"
 
 # Prefer host Python 3 so PyGObject / GTK4 / Libadwaita system bindings match the host cleanly
 if [[ -x /usr/bin/python3 ]]; then
@@ -18,24 +22,25 @@ fi
 cmd="${1:-gui}"
 case "$cmd" in
     --version|-v|version)
-        echo "Jarvis RK 800 v5.1.0 (Apache-2.0)"
+        echo "Jarvis RK 800 v5.1.0 (Apache-2.0, with integrated Skydive 1.0.0)"
         exit 0
         ;;
     --help|-h|help)
         cat <<'EOF'
-Jarvis RK 800 v5.1.0 — Linux AppImage
+Jarvis RK 800 v5.1.0 — Unified Linux AppImage (with Skydive)
 
 Usage: Jarvis-RK800-x86_64.AppImage [command]
 
 Commands:
-  gui (default)   Launch the Jarvis RK 800 Fluid Glass desktop app & Setup Wizard on first run
-  --setup | setup Run the interactive 5-step Setup Wizard
-  engine          Run the Jarvis background engine in the foreground
-  status          Print engine status JSON
-  ask "text"      Send a prompt to the running engine
-  tray            Start the GNOME system tray icon
-  --version       Show version
-  --help          Show this help message
+  gui (default)     Launch the unified Jarvis RK 800 desktop app (--tab skydive supported)
+  skydive [args]    Launch floating Skydive pill or run CLI (--run "goal", --version)
+  --setup | setup   Run the interactive 5-step Setup Wizard
+  engine            Run the Jarvis background engine in the foreground
+  status            Print engine status JSON
+  ask "text"        Send a prompt to the running engine
+  tray              Start the GNOME system tray icon
+  --version         Show version
+  --help            Show this help message
 EOF
         exit 0
         ;;
@@ -48,8 +53,13 @@ EOF
     tray)
         exec "$PY" -m jarvis.tray
         ;;
+    skydive)
+        shift
+        exec "$PY" -m jarvis.skydive "$@"
+        ;;
     gui)
-        exec "$PY" -m jarvis.ui.app --show
+        shift || true
+        exec "$PY" -m jarvis.ui.app --show "$@"
         ;;
     *)
         exec "$SHARE_DIR/bin/jarvis-rk-800" "$@"

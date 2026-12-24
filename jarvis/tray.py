@@ -77,6 +77,8 @@ class JarvisTray:
 
         menu = Gtk.Menu()
         menu.append(_menu_item("Open Jarvis", self._on_open))
+        menu.append(_menu_item("Open Skydive", self._on_open_skydive))
+        menu.append(_menu_item("Float Skydive Pill", self._on_skydive_pill))
         menu.append(_menu_item("Start listening", self._on_talk))
         menu.append(_menu_item("Stop speaking / listening", self._on_stop))
         menu.append(Gtk.SeparatorMenuItem.new())
@@ -95,6 +97,14 @@ class JarvisTray:
     def _on_open(self, _item) -> None:
         if WRAPPER.exists():
             _spawn([str(WRAPPER), "gui"])
+
+    def _on_open_skydive(self, _item) -> None:
+        if WRAPPER.exists():
+            _spawn([str(WRAPPER), "gui", "--tab", "skydive"])
+
+    def _on_skydive_pill(self, _item) -> None:
+        if WRAPPER.exists():
+            _spawn([str(WRAPPER), "skydive"])
 
     def _on_talk(self, _item) -> None:
         if WRAPPER.exists():
