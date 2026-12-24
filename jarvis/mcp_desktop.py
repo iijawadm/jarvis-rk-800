@@ -299,6 +299,22 @@ TOOLS: list[dict[str, Any]] = [
             "required": ["reason"],
         },
     },
+    {
+        "name": "desktop_laya_decide",
+        "description": (
+            "Run Jarvis RK 800's Laya System-1 Decision Model (multilingual EN/AR, Apache-2.0) "
+            "via the warm live daemon (with instant heuristic fallback). Returns calibrated "
+            "`route`, `brain_tier`, `risk_prob`, and `needs_confirm` before running Tine, DeskDive, "
+            "or system/coding actions."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "text": {"type": "string", "description": "User request or planned desktop action to evaluate."},
+            },
+            "required": ["text"],
+        },
+    },
 ]
 
 
@@ -517,6 +533,28 @@ def _call_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
                 auto_compress=bool(args.get("auto_compress", True)),
             )
             return {"content": [{"type": "text", "text": msg}], "isError": not ok}
+
+        if name == "desktop_laya_decide":
+            sample = str(args.get("text") or "").strip()
+            if not sample:
+                return {"content": [{"type": "text", "text": json.dumps({"ok": False, "error": "empty text"})}], "isError": True}
+            # Fast path: query warm CUDA Laya in the running Jarvis daemon over Unix socket IPC
+            try:
+                from . import ipc, paths
+
+                conn = ipc.ClientConn(str(paths.socket_path()), timeout=1.5)
+                try:
+                    reply = conn.request({"cmd": "decision_test", "text": sample}, timeout=3.0)
+                finally:
+                    conn.close()
+                if isinstance(reply, dict) and reply.get("ok"):
+                    return _text(json.dumps(reply, ensure_ascii=False))
+            except Exception:
+                pass
+            from .engine.laya_decision import heuristic_decide
+
+            res = heuristic_decide(sample)
+            return _text(json.dumps({"ok": True, **res.as_dict()}, ensure_ascii=False))
 
         if name == "desktop_send_telegram_media":
             raw_paths = args.get("paths") or []

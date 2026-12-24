@@ -851,11 +851,46 @@ class DeskDiveLiveClient:
                     step["x"], step["y"] = sx, sy
         return dec
 
+    def _laya_decide_action(self, text: str) -> dict[str, Any]:
+        """Query Jarvis's warm CUDA Laya System-1 model over IPC (falls back to 0ms heuristic)."""
+        sample = str(text or "").strip()
+        if not sample:
+            return {"route": "desktop_action", "risk_prob": 0.0, "needs_confirm": False, "engine": "off"}
+        try:
+            from .. import ipc
+
+            sock = paths.socket_path()
+            if sock.exists():
+                conn = ipc.ClientConn(str(sock), timeout=0.8)
+                try:
+                    reply = conn.request({"cmd": "decision_test", "text": sample}, timeout=2.0)
+                finally:
+                    conn.close()
+                if isinstance(reply, dict) and reply.get("ok"):
+                    return reply
+        except Exception:
+            pass
+        try:
+            from .laya_decision import heuristic_decide
+
+            return heuristic_decide(sample).as_dict()
+        except Exception:
+            return {"route": "desktop_action", "risk_prob": 0.0, "needs_confirm": False, "engine": "fallback"}
+
     def _exec_single_op(self, step_obj: dict[str, Any]) -> tuple[bool, str]:
         op = str(step_obj.get("op") or "").lower()
         note = str(step_obj.get("note") or op)
         if op == "done":
             return True, note
+        # Laya System-1 risk gate on destructive text/notes before injecting via Tine or DeskDive
+        if op == "text":
+            typed_txt = str(step_obj.get("text") or "")
+            dec = self._laya_decide_action(typed_txt)
+            if dec.get("needs_confirm"):
+                return True, f"Blocked risky input by Laya ({dec.get('risk_prob', 0):.0%}): {typed_txt[:40]}"
+            self.act({"text": typed_txt})
+            time.sleep(0.08)
+            return False, note
         if op == "focus" and step_obj.get("app") and self.active_engine() == "tine":
             self.act({"focus": str(step_obj["app"])})
             time.sleep(0.14)
@@ -871,9 +906,6 @@ class DeskDiveLiveClient:
             self.click_norm(cx, cy)
             note = f"{note} ({cx:.2f},{cy:.2f})"
             time.sleep(0.15)
-        elif op == "text":
-            self.act({"text": str(step_obj.get("text") or "")})
-            time.sleep(0.08)
         elif op == "key":
             chord = step_obj.get("chord") or ["Return"]
             if isinstance(chord, str):
@@ -896,14 +928,28 @@ class DeskDiveLiveClient:
         timeout: float = 65.0,
         *,
         on_progress: Callable[[str], None] | None = None,
+        allow_high_risk: bool = False,
     ) -> tuple[bool, str]:
-        """Run a 100% visual desktop task via the active engine (Tine or DeskDive)."""
+        """Run a 100% visual desktop task via Tine or DeskDive, gated by Laya System-1."""
         label = self.engine_label()
         if not self.available():
             missing = "~/.local/bin/tine" if self.active_engine() == "tine" else "~/.local/bin/deskdive"
             return False, f"{label} binary not found at {missing}"
         self._task_cancel.clear()
         started = time.monotonic()
+
+        # System-1 Laya gate inside Tine/DeskDive before touching the desktop
+        laya_dec = self._laya_decide_action(prompt)
+        if on_progress:
+            on_progress(
+                f"Laya ({laya_dec.get('engine', 'laya')}): route={laya_dec.get('route')} · "
+                f"risk={float(laya_dec.get('risk_prob', 0.0))*100:.0f}%"
+            )
+        if laya_dec.get("needs_confirm") and not allow_high_risk:
+            return (
+                False,
+                f"Blocked high-risk desktop action by Laya ({float(laya_dec.get('risk_prob', 0.0))*100:.0f}% risk) — confirm first.",
+            )
 
         try:
             fast = self._try_fast_path(prompt)
