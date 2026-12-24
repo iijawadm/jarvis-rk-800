@@ -468,8 +468,32 @@ class SettingsWindow(Adw.PreferencesWindow):
         btn_mouse_test.connect("clicked", lambda *_: self._preview_mouse())
         vc_box.append(btn_vc_start)
         vc_box.append(btn_mouse_test)
+        btn_vc_hide = Gtk.Button(label="Hide Now")
+        btn_vc_hide.add_css_class("glass-pill")
+        btn_vc_hide.add_css_class("glass-pill-sm")
+        btn_vc_hide.connect("clicked", lambda *_: self._hide_vcursor_now())
+        vc_box.append(btn_vc_hide)
         self._vcursor_row.add_suffix(vc_box)
         mouse_group.add(self._vcursor_row)
+
+        self._add_spin(
+            mouse_group, "vcursor", "auto_hide_seconds",
+            "Auto-hide AI cursor after idle (seconds)",
+            0, 3600, 30,
+        )
+        vc_preset_row = Adw.ActionRow(
+            title="Quick cursor hide timer",
+            subtitle="Choose how long Jarvis / Tine cursor stays idle before hiding (default 5 min · 0 = never)",
+        )
+        preset_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6, valign=Gtk.Align.CENTER)
+        for lbl, secs in (("30s", 30), ("1m", 60), ("5m", 300), ("10m", 600), ("Never", 0)):
+            pb = Gtk.Button(label=lbl)
+            pb.add_css_class("glass-pill")
+            pb.add_css_class("glass-pill-sm")
+            pb.connect("clicked", lambda _b, s=secs: self._set_vcursor_idle(s))
+            preset_box.append(pb)
+        vc_preset_row.add_suffix(preset_box)
+        mouse_group.add(vc_preset_row)
 
         phone_group = Adw.PreferencesGroup(
             title="Android Phone &amp; Cloudflare Tunnel",
@@ -1288,6 +1312,36 @@ class SettingsWindow(Adw.PreferencesWindow):
                 dd.close()
 
         threading.Thread(target=worker, daemon=True, name="settings-test-dd").start()
+
+    def _hide_vcursor_now(self) -> None:
+        vcursor_client.hide()
+        try:
+            from gi.repository import Gio
+
+            bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+            bus.call_sync(
+                "org.gnome.Shell",
+                "/org/cua/WinRects",
+                "org.cua.WinRects",
+                "HideCursor",
+                None,
+                None,
+                Gio.DBusCallFlags.NONE,
+                1000,
+                None,
+            )
+        except Exception:
+            pass
+        self._toast("AI cursor hidden.")
+
+    def _set_vcursor_idle(self, seconds: int) -> None:
+        entry = self._widgets.get(("vcursor", "auto_hide_seconds"))
+        if entry and entry[0] == "spin":
+            entry[1].set_value(float(seconds))
+        self.cfg.setdefault("vcursor", {})["auto_hide_seconds"] = int(seconds)
+        rkconfig.save(self.cfg)
+        label = "Never" if seconds == 0 else (f"{seconds // 60} min" if seconds % 60 == 0 else f"{seconds}s")
+        self._toast(f"AI cursor auto-hide set to: {label}")
 
     def _restart_vcursor(self) -> None:
         self._toast("Starting Holographic Virtual AI Cursor…")

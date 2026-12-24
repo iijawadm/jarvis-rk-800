@@ -66,6 +66,9 @@ DEFAULTS: dict[str, dict[str, Any]] = {
         "always_on_top": True,
         "always_on_visible_workspace": False,
     },
+    "vcursor": {
+        "auto_hide_seconds": 300,   # 0 = never hide on idle; default 300 (5 minutes)
+    },
     "voice": {
         "languages": ["en", "ar"],
         "default_language": "en",
@@ -203,6 +206,7 @@ _RANGES = {
     ("orb", "size"): (72, 320),
     ("orb", "fps"): (10, 60),
     ("orb", "opacity"): (0.3, 1.0),
+    ("vcursor", "auto_hide_seconds"): (0, 3600),
     ("voice", "stt_threads"): (1, 16),
     ("voice", "listen_timeout"): (3.0, 300.0),
     ("voice", "silence_ms"): (250, 3000),

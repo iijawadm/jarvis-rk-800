@@ -26,6 +26,8 @@ gi.require_version("Pango", "1.0")
 gi.require_version("PangoCairo", "1.0")
 from gi.repository import Gdk, GdkX11, GLib, Gtk, Pango, PangoCairo
 
+from .. import config as rkconfig
+from .. import paths
 from ..engine import vcursor_client
 
 WIN_W = 360
@@ -183,8 +185,12 @@ class VirtualCursorWindow(Gtk.ApplicationWindow):
         self._alpha = 0.0
         self._ripple_t = -1.0
         self._hide_at = 0.0
+        self._last_activity = time.monotonic()
+        self._auto_hide_s = self._load_auto_hide_seconds()
+        self._cfg_mtime = self._read_cfg_mtime()
         self._visible_active = False
         self._tick_id: int | None = None
+        self._idle_watch_id: int | None = GLib.timeout_add_seconds(5, self._check_idle_hide)
         self._stop = threading.Event()
         self._sock: socket.socket | None = None
 
@@ -192,6 +198,57 @@ class VirtualCursorWindow(Gtk.ApplicationWindow):
         self.connect("map", self._on_realize)
         self.connect("close-request", lambda *_: True)
         self._start_listener()
+
+    @staticmethod
+    def _read_cfg_mtime() -> float:
+        try:
+            return paths.CONFIG_FILE.stat().st_mtime
+        except OSError:
+            return 0.0
+
+    @staticmethod
+    def _load_auto_hide_seconds() -> int:
+        try:
+            cfg, _ = rkconfig.load()
+            val = int((cfg.get("vcursor") or {}).get("auto_hide_seconds", 300))
+            return max(0, min(3600, val))
+        except Exception:
+            return 300
+
+    @staticmethod
+    def _hide_winrects_cursor() -> None:
+        try:
+            from gi.repository import Gio
+
+            bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+            bus.call_sync(
+                "org.gnome.Shell",
+                "/org/cua/WinRects",
+                "org.cua.WinRects",
+                "HideCursor",
+                None,
+                None,
+                Gio.DBusCallFlags.NONE,
+                1000,
+                None,
+            )
+        except Exception:
+            pass
+
+    def _check_idle_hide(self) -> bool:
+        if self._stop.is_set():
+            return False
+        mt = self._read_cfg_mtime()
+        if mt != self._cfg_mtime:
+            self._cfg_mtime = mt
+            self._auto_hide_s = self._load_auto_hide_seconds()
+        if self._auto_hide_s > 0:
+            idle_for = time.monotonic() - self._last_activity
+            if idle_for >= float(self._auto_hide_s):
+                if self._visible_active:
+                    self._force_hide()
+                self._hide_winrects_cursor()
+        return True
 
     def _refresh_xid(self) -> None:
         try:
@@ -255,8 +312,14 @@ class VirtualCursorWindow(Gtk.ApplicationWindow):
                 self._hide_at = 0.0
                 self._alpha = 0.0
                 self._force_hide()
+                self._hide_winrects_cursor()
                 return False
             if cmd == "point":
+                mt = self._read_cfg_mtime()
+                if mt != self._cfg_mtime:
+                    self._cfg_mtime = mt
+                    self._auto_hide_s = self._load_auto_hide_seconds()
+                self._last_activity = time.monotonic()
                 x = float(msg.get("x", self._tgt_x))
                 y = float(msg.get("y", self._tgt_y))
                 self._tgt_x = max(0.0, min(3840.0, x))
@@ -270,6 +333,8 @@ class VirtualCursorWindow(Gtk.ApplicationWindow):
                 if msg.get("ripple"):
                     self._ripple_t = time.monotonic()
                 ttl_s = max(0.8, min(12.0, float(msg.get("ttl_ms", 4500)) / 1000.0))
+                if self._auto_hide_s > 0:
+                    ttl_s = min(ttl_s, float(self._auto_hide_s))
                 self._hide_at = time.monotonic() + ttl_s
                 self._activate_overlay()
         except Exception:
