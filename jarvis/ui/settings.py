@@ -278,6 +278,17 @@ class SettingsWindow(Adw.PreferencesWindow):
         )
         self._add_scale(stt_group, "voice", "listen_timeout", "Max speech length (s)", 10.0, 180.0, 5.0)
 
+        omni_hint = Adw.ActionRow(
+            title="Local Qwen2.5-Omni-3B (Arabic Audio + Vision)",
+            subtitle="Direct Arabic voice understanding &amp; Start/Stop controls live under the Brain tab",
+        )
+        omni_jump_btn = Gtk.Button(label="Open Brain Tab", valign=Gtk.Align.CENTER)
+        omni_jump_btn.add_css_class("glass-pill")
+        omni_jump_btn.add_css_class("glass-pill-sm")
+        omni_jump_btn.connect("clicked", lambda *_: hasattr(self, "_brain_page") and self.set_visible_page(self._brain_page))
+        omni_hint.add_suffix(omni_jump_btn)
+        stt_group.add(omni_hint)
+
         duplex_group = Adw.PreferencesGroup(
             title="Full-Duplex Live Talk",
             description="Echo cancellation and instant voice interruption.",
@@ -558,6 +569,7 @@ class SettingsWindow(Adw.PreferencesWindow):
         brain_page = Adw.PreferencesPage(
             title="Brain", icon_name="network-server-symbolic"
         )
+        self._brain_page = brain_page
         self.add(brain_page)
 
         brain_group = Adw.PreferencesGroup(
@@ -834,6 +846,15 @@ class SettingsWindow(Adw.PreferencesWindow):
         for _val, label in options:
             store.append(label)
         row = Adw.ComboRow(title=title, subtitle=subtitle, model=store)
+        row.add_css_class("jarvis-combo-row")
+        chevron_wrap = Gtk.Box(valign=Gtk.Align.CENTER, halign=Gtk.Align.CENTER)
+        chevron_wrap.add_css_class("combo-chevron-badge")
+        chevron_wrap.set_can_target(False)
+        chevron = Gtk.Image.new_from_icon_name("go-down-symbolic")
+        chevron.set_pixel_size(13)
+        chevron.set_can_target(False)
+        chevron_wrap.append(chevron)
+        row.add_suffix(chevron_wrap)
         cur = self._val(section, key)
         for i, (val, _) in enumerate(options):
             if val == cur:

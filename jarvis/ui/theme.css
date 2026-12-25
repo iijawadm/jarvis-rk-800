@@ -600,3 +600,37 @@ scale {
     padding: 0 12px;
     font-size: 12px;
 }
+
+/* --- Fluid Glass ComboRow Dropdown Chevrons ------------------------------ */
+row.jarvis-combo-row image.dropdown-arrow {
+    opacity: 0;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+}
+
+.combo-chevron-badge {
+    min-width: 26px;
+    min-height: 26px;
+    margin-left: 6px;
+    border-radius: 999px;
+    background-color: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(148, 210, 255, 0.22);
+    color: rgba(236, 244, 255, 0.92);
+    transition: background-color 160ms ease, border-color 160ms ease;
+}
+
+row.jarvis-combo-row:hover .combo-chevron-badge {
+    background-color: rgba(56, 189, 248, 0.20);
+    border-color: rgba(125, 211, 252, 0.42);
+    color: #ffffff;
+}
+
+row.jarvis-combo-row popover.menu > contents {
+    background-color: rgba(14, 21, 35, 0.96);
+    border: 1px solid rgba(148, 210, 255, 0.22);
+    border-radius: 14px;
+    padding: 6px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14),
+                0 10px 28px rgba(0, 0, 0, 0.48);
+}
