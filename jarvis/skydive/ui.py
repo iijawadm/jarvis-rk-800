@@ -526,7 +526,7 @@ class SkydivePanel(Gtk.Box):
         mode_box.append(self.mode_lbl)
         self.mode_btn.set_child(mode_box)
         self.mode_btn.add_css_class("skydive-hdr-btn")
-        self.mode_btn.set_tooltip_text("تبديل المحرك البصري: Gemini 3.1 Flash Lite (0 VRAM) ↔ Qwen3-VL 2B محلي (Ctrl+M)")
+        self.mode_btn.set_tooltip_text("تبديل الدماغ: Cloud (0 VRAM) ↔ Omni 3B (صوت عربي + رؤية) ↔ Qwen3-VL 2B (Ctrl+M)")
         self.mode_btn.connect("clicked", self._on_mode_toggle)
         hdr.append(self.mode_btn)
 
@@ -746,6 +746,7 @@ class SkydivePanel(Gtk.Box):
 
     def shutdown(self) -> None:
         self._cancel.set()
+        agent.stop_speaking()
         if self._rec_proc and self._rec_proc.poll() is None:
             try:
                 self._rec_proc.terminate()
@@ -870,6 +871,17 @@ class SkydivePanel(Gtk.Box):
 
     def _on_mode_toggle(self, _btn) -> None:
         if self._mode == "cloud":
+            self._mode = "omni"
+            self.mode_ico.set_from_icon_name("audio-headset-symbolic")
+            self.mode_lbl.set_text("Omni 3B")
+            self.mode_btn.add_css_class("mode-local")
+            self._show(
+                "الدماغ المحلي: Qwen2.5-Omni-3B (صوت عربي + رؤية)",
+                "يسمع صوتك العربي مباشرة + يرى الشاشة على GTX 1660 Ti (تشغيل عند الطلب مع مقاطعة فورية).",
+                meta="Omni 3B",
+                steps=[],
+            )
+        elif self._mode == "omni":
             self._mode = "local"
             self.mode_ico.set_from_icon_name("computer-symbolic")
             self.mode_lbl.set_text("2B-VL")
@@ -884,6 +896,8 @@ class SkydivePanel(Gtk.Box):
 
     def _on_tts_toggle(self, _btn) -> None:
         self._speak = not self._speak
+        if not self._speak:
+            agent.stop_speaking()
         self.tts_btn.set_icon_name("audio-volume-high-symbolic" if self._speak else "audio-volume-muted-symbolic")
 
     def _on_primary_clicked(self, _btn) -> None:
@@ -894,6 +908,7 @@ class SkydivePanel(Gtk.Box):
 
     def _on_stop(self) -> None:
         self._cancel.set()
+        agent.stop_speaking()
         if self._rec_proc and self._rec_proc.poll() is None:
             self._rec_proc.terminate()
             self._recording = False
@@ -928,6 +943,7 @@ class SkydivePanel(Gtk.Box):
         self._start_task(goal)
 
     def _on_mic_toggle(self, _btn) -> None:
+        agent.stop_speaking()  # Instant barge-in interrupt
         if self._busy:
             return
         if not self._recording:
@@ -947,8 +963,12 @@ class SkydivePanel(Gtk.Box):
             self.mic_btn.add_css_class("mic-active")
             self.mic_btn.set_icon_name("media-record-symbolic")
             self._set_state("listening")
-            self._set_laya_badge("Whisper · Listening")
-            self._show("يستمع الآن… اضغط المايك مجدداً للإرسال (Ctrl+Space)", "", meta="16kHz", steps=[])
+            if self._mode == "omni":
+                self._set_laya_badge("Omni 3B · Listening")
+                self._show("يستمع مباشرةً إلى Qwen2.5-Omni-3B… اضغط المايك للإرسال (Ctrl+Space)", "", meta="16kHz", steps=[])
+            else:
+                self._set_laya_badge("Whisper · Listening")
+                self._show("يستمع الآن… اضغط المايك مجدداً للإرسال (Ctrl+Space)", "", meta="16kHz", steps=[])
         else:
             self._recording = False
             self.mic_btn.remove_css_class("mic-active")
@@ -966,6 +986,34 @@ class SkydivePanel(Gtk.Box):
                 self._set_laya_badge("Laya · Ready")
                 self._show("لم يُلتقط صوت.", "", meta="", steps=[])
                 return
+
+            if self._mode == "omni":
+                self._busy = True
+                self._cancel.clear()
+                self._set_primary_mode(True)
+                self._set_state("thinking")
+                self._set_laya_badge("Omni 3B · Audio")
+                self._show("يُعالج الصوت محلياً عبر Qwen2.5-Omni-3B…", "", meta="", steps=[])
+                speak = self._speak
+
+                def _omni_worker() -> None:
+                    try:
+                        raw = Path(rec_file).read_bytes()
+                    finally:
+                        Path(rec_file).unlink(missing_ok=True)
+                    res = agent.run_omni_audio(
+                        raw,
+                        on_status=lambda s: GLib.idle_add(self._show, s),
+                        cancel_event=self._cancel,
+                    )
+                    GLib.idle_add(self._finish_task, "🎙 صوت مباشر (Omni 3B)", res)
+                    reply = str(res.get("reply") or "")
+                    if speak and reply and res.get("ok"):
+                        agent.speak_text(reply)
+
+                threading.Thread(target=_omni_worker, daemon=True).start()
+                return
+
             self._set_state("thinking")
             self._set_laya_badge("Whisper · STT")
             self._show("جاري تحويل الصوت (Groq Whisper AR+EN)…", "", meta="", steps=[])

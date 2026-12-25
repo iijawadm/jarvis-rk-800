@@ -595,6 +595,7 @@ class SettingsWindow(Adw.PreferencesWindow):
             [
                 ("mimo", "OpenCode Fast Pool (Zero-Thinking Free)"),
                 ("free_llm", "Free-LLM Router (auto:fast)"),
+                ("omni", "Local Qwen2.5-Omni-3B (Arabic Audio + Vision)"),
                 ("local", "Local Ollama (Offline, think=false)"),
             ],
         )
@@ -630,6 +631,31 @@ class SettingsWindow(Adw.PreferencesWindow):
         )
         self._add_spin(local_group, "local", "num_ctx", "Context window", 1024, 32768, 256)
         self._add_spin(local_group, "local", "timeout", "Request timeout (s)", 10, 300, 1)
+
+        # Local Omni Brain (Qwen2.5-Omni-3B GGUF — CUDA 12.8 on-demand)
+        omni_group = Adw.PreferencesGroup(
+            title="Local Omni Brain (Qwen2.5-Omni-3B · 3.4 GB)",
+            description="Native Arabic &amp; English audio + vision + text input on GTX 1660 Ti (on-demand — 0 MiB VRAM when stopped).",
+        )
+        brain_page.add(omni_group)
+        self._omni_status_row = Adw.ActionRow(
+            title="Omni 3B server",
+            subtitle="Checking status…",
+        )
+        self._omni_test_btn = Gtk.Button(label="Test Arabic", valign=Gtk.Align.CENTER)
+        self._omni_test_btn.add_css_class("glass-pill")
+        self._omni_test_btn.add_css_class("glass-pill-sm")
+        self._omni_test_btn.connect("clicked", self._on_omni_test)
+        self._omni_status_row.add_suffix(self._omni_test_btn)
+
+        self._omni_toggle_btn = Gtk.Button(label="Start", valign=Gtk.Align.CENTER)
+        self._omni_toggle_btn.add_css_class("suggested-action")
+        self._omni_toggle_btn.add_css_class("glass-pill")
+        self._omni_toggle_btn.add_css_class("glass-pill-sm")
+        self._omni_toggle_btn.connect("clicked", self._on_omni_toggle)
+        self._omni_status_row.add_suffix(self._omni_toggle_btn)
+        omni_group.add(self._omni_status_row)
+        self._refresh_omni_status()
 
         # Laya System-1 Decision Engine
         laya_group = Adw.PreferencesGroup(
@@ -1489,6 +1515,84 @@ class SettingsWindow(Adw.PreferencesWindow):
 
     def _on_save(self, _btn) -> None:
         self._save_now(show_toast=True)
+
+    # ------------------------------------------------------------------
+    # Local Qwen2.5-Omni-3B lifecycle controls
+    # ------------------------------------------------------------------
+    def _refresh_omni_status(self) -> None:
+        def worker() -> None:
+            try:
+                from ..engine import omni_local
+
+                st = omni_local.status()
+            except Exception as exc:
+                st = {"installed": False, "running": False, "error": str(exc)}
+            GLib.idle_add(self._apply_omni_status, st)
+
+        threading.Thread(target=worker, daemon=True, name="settings-omni-status").start()
+
+    def _apply_omni_status(self, st: dict) -> bool:
+        if self._closed or not hasattr(self, "_omni_status_row"):
+            return False
+        installed = bool(st.get("installed"))
+        running = bool(st.get("running"))
+        gb = st.get("model_gb", 0)
+        if not installed:
+            sub = "Not installed — run download to place Qwen2.5-Omni-3B GGUFs under ~/.local/share/jarvis-rk-800/models/"
+            self._omni_toggle_btn.set_sensitive(False)
+            self._omni_toggle_btn.set_label("Missing")
+        elif running:
+            sub = f"Running on {st.get('url', '127.0.0.1:11435')} · {gb} GB loaded on GPU"
+            self._omni_toggle_btn.set_sensitive(True)
+            self._omni_toggle_btn.set_label("Stop")
+            self._omni_toggle_btn.remove_css_class("suggested-action")
+            self._omni_toggle_btn.add_css_class("destructive-action")
+        else:
+            sub = f"Installed ({gb} GB) · Stopped (0 MiB VRAM in use)"
+            self._omni_toggle_btn.set_sensitive(True)
+            self._omni_toggle_btn.set_label("Start")
+            self._omni_toggle_btn.remove_css_class("destructive-action")
+            self._omni_toggle_btn.add_css_class("suggested-action")
+        self._omni_status_row.set_subtitle(self._escape_sub(sub))
+        return False
+
+    def _on_omni_toggle(self, _btn) -> None:
+        self._omni_toggle_btn.set_sensitive(False)
+        is_stop = self._omni_toggle_btn.get_label() == "Stop"
+        self._omni_status_row.set_subtitle("Stopping Omni 3B…" if is_stop else "Loading Qwen2.5-Omni-3B onto GPU…")
+
+        def worker() -> None:
+            from ..engine import omni_local
+
+            ok, msg = omni_local.stop() if is_stop else omni_local.start()
+            GLib.idle_add(self._toast, msg)
+            st = omni_local.status()
+            GLib.idle_add(self._apply_omni_status, st)
+
+        threading.Thread(target=worker, daemon=True, name="settings-omni-toggle").start()
+
+    def _on_omni_test(self, _btn) -> None:
+        self._omni_test_btn.set_sensitive(False)
+        self._omni_status_row.set_subtitle("Testing Arabic prompt on Qwen2.5-Omni-3B…")
+
+        def worker() -> None:
+            try:
+                from ..engine import omni_local
+
+                reply, ms = omni_local.chat(
+                    [{"role": "user", "content": "مرحباً، عرّف بنفسك بجملة عربية قصيرة جداً."}],
+                    max_tokens=80,
+                    auto_start=True,
+                )
+                msg = f"Omni ({ms:.0f} ms): {reply[:90]}"
+                GLib.idle_add(self._toast, msg)
+            except Exception as exc:
+                GLib.idle_add(self._toast, f"Omni test failed: {exc}")
+            finally:
+                GLib.idle_add(self._omni_test_btn.set_sensitive, True)
+                self._refresh_omni_status()
+
+        threading.Thread(target=worker, daemon=True, name="settings-omni-test").start()
 
     def reload(self, cfg: dict) -> None:
         self._loading = True

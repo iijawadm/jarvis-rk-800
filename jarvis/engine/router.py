@@ -18,6 +18,7 @@ from collections import deque
 from typing import Callable
 
 from .. import logging as rklog
+from . import omni_local
 from .brains import opencode as oc_brain
 from .brains.free_llm import AutoRouterBrain
 from .brains.local import LocalBrain
@@ -177,12 +178,16 @@ class Router:
         return list(self._history)[-limit:]
 
     def _provider_order(self, force: str | None = None) -> list[str]:
+        if force == "omni":
+            return ["omni"]
         if force in PROVIDER_ORDER:
             return [force]
         brain = self._brain_cfg()
         primary = str(brain.get("primary") or "mimo")
         order = list(PROVIDER_ORDER)
-        if primary in order and primary != order[0]:
+        if primary == "omni":
+            order.insert(0, "omni")
+        elif primary in order and primary != order[0]:
             order.remove(primary)
             order.insert(0, primary)
         if not brain.get("fallback_enabled", True):
@@ -417,7 +422,32 @@ class Router:
 
         errors = []
         for source in order:
-            if source == "local":
+            if source == "omni":
+                try:
+                    omni_url = str((self.cfg.get("omni") or {}).get("url") or omni_local.DEFAULT_URL)
+                    sys_msg = LOCAL_SYSTEM.format(
+                        user_name=self.user_name(),
+                        lang_name=LANG_NAMES.get(lang, "English"),
+                    )
+                    text_out, dt_ms = omni_local.chat(
+                        [
+                            {"role": "system", "content": sys_msg},
+                            {"role": "user", "content": prompt},
+                        ],
+                        url=omni_url,
+                        auto_start=True,
+                    )
+                    reply = Reply(
+                        text=text_out,
+                        ok=bool(text_out),
+                        source="omni",
+                        model="Qwen2.5-Omni-3B",
+                        latency_total=dt_ms / 1000.0,
+                        error="" if text_out else "empty response from omni",
+                    )
+                except Exception as exc:
+                    reply = Reply(text="", ok=False, source="omni", error=str(exc))
+            elif source == "local":
                 local_kwargs: dict = {
                     "system": LOCAL_SYSTEM.format(
                         user_name=self.user_name(),

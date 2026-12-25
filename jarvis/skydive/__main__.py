@@ -12,7 +12,7 @@ def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="jarvis-skydive", description="Ultra-fast GNOME Wayland Skydive Companion")
     p.add_argument("--version", "-v", action="store_true", help="Print version and exit")
     p.add_argument("--run", dest="goal", help="Execute a single goal headlessly and print JSON result")
-    p.add_argument("--mode", choices=["cloud", "local"], default="cloud", help="Vision brain: cloud (0 VRAM) or local (qwen3-vl:2b)")
+    p.add_argument("--mode", choices=["cloud", "omni", "local"], default="cloud", help="Vision brain: cloud (0 VRAM), omni (Qwen2.5-Omni-3B AR audio+vision), or local (qwen3-vl:2b)")
     p.add_argument("--max-steps", type=int, default=5)
     p.add_argument("--allow-confirm", action="store_true", help="Bypass Laya high-risk confirmation gate for this run")
     p.add_argument("--speak", action="store_true", help="Speak the final reply via Google Gemini TTS")

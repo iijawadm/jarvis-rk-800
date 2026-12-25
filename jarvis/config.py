@@ -174,6 +174,14 @@ DEFAULTS: dict[str, dict[str, Any]] = {
         "timeout": 60.0,
         "tools_enabled": True,
     },
+    "omni": {
+        "enabled": False,
+        "url": "http://127.0.0.1:11435",
+        "port": 11435,
+        "gpu_layers": 99,
+        "num_ctx": 4096,
+        "auto_start": False,
+    },
     "privacy": {
         "save_conversations": True,
         "screenshots_to_online": False,
@@ -240,7 +248,7 @@ _ENUMS = {
     ("decision", "engine"): {"laya", "heuristic", "off"},
     ("decision", "device"): {"auto", "cpu", "cuda"},
     ("orb", "palette"): {"teal", "amber", "mono", "cyan"},
-    ("brain", "primary"): {"mimo", "free_llm", "local"},
+    ("brain", "primary"): {"mimo", "free_llm", "local", "omni"},
     ("brain", "image_provider"): {"auto", "online", "local"},
     ("local", "device"): {"gpu", "cpu"},
     ("voice", "tts_provider"): {"voicebox", "gemini", "groq", "edge", "fish", "piper", "auto"},

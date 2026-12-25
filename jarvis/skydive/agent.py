@@ -510,6 +510,32 @@ def _try_laya_fast_path(
 
     # 6. Pure text chat (no screen/desktop/draw keywords) -> skip screenshot completely
     if route == "chat" and not needs_followup and not _DRAW_VERB_RE.search(raw):
+        if mode == "omni":
+            emit("Laya Fast-Path: local Qwen2.5-Omni-3B...")
+            try:
+                from ..engine import omni_local
+
+                reply, llm_ms = omni_local.chat(
+                    [
+                        {"role": "system", "content": CHAT_SYSTEM_PROMPT},
+                        {"role": "user", "content": raw},
+                    ],
+                    max_tokens=220,
+                    auto_start=True,
+                )
+                if reply:
+                    dt_ms = round((time.perf_counter() - t_start) * 1000, 1)
+                    return {
+                        "ok": True,
+                        "fast_path": True,
+                        "reply": reply,
+                        "steps": [f"omni chat ({llm_ms:.0f} ms)"],
+                        "decision": decision,
+                        "mode": mode,
+                        "elapsed_ms": dt_ms,
+                    }
+            except Exception:
+                pass
         emit("Laya Fast-Path: quick chat (no screenshot)...")
         try:
             reply, llm_ms = _call_fast_chat(raw)
@@ -535,8 +561,19 @@ def call_vision_brain(
     *,
     mode: str = "cloud",
 ) -> tuple[dict[str, Any], float]:
-    """Call Cloud gemini-3.1-flash-lite (0 MiB VRAM) or Local Ollama qwen3-vl:2b via native /api/chat."""
+    """Call Cloud gemini-3.1-flash-lite (0 VRAM), Local Qwen2.5-Omni-3B, or Ollama qwen3-vl:2b."""
     t0 = time.perf_counter()
+    if mode == "omni":
+        from ..engine import omni_local
+
+        text_out, dt_ms = omni_local.chat(
+            messages,
+            max_tokens=320,
+            temperature=0.1,
+            auto_start=True,
+        )
+        return _extract_json(text_out), dt_ms
+
     if mode == "local":
         ollama_msgs: list[dict[str, Any]] = []
         for m in messages:
@@ -703,11 +740,30 @@ def transcribe_wav_bytes(wav_bytes: bytes) -> str:
         Path(tmp).unlink(missing_ok=True)
 
 
+_TTS_LOCK = threading.Lock()
+_TTS_PROC: subprocess.Popen | None = None
+
+
+def stop_speaking() -> None:
+    """Immediately interrupt active TTS playback (instant barge-in)."""
+    global _TTS_PROC
+    with _TTS_LOCK:
+        proc = _TTS_PROC
+        _TTS_PROC = None
+    if proc is not None and proc.poll() is None:
+        try:
+            proc.terminate()
+        except Exception:
+            pass
+
+
 def speak_text(text: str) -> None:
-    """Speak response via Google Gemini TTS (Enceladus, 24kHz PCM) using pw-play."""
+    """Speak response via Google Gemini TTS (Enceladus, 24kHz PCM) using interruptible pw-play."""
+    global _TTS_PROC
     clean = (text or "").strip()
     if not clean:
         return
+    stop_speaking()
     try:
         req = urllib.request.Request(
             f"{SPEECH_PROXY}/audio/speech",
@@ -724,11 +780,62 @@ def speak_text(text: str) -> None:
         try:
             player = shutil.which("pw-play") or shutil.which("aplay")
             if player:
-                subprocess.run([player, p], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=25)
+                proc = subprocess.Popen([player, p], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                with _TTS_LOCK:
+                    _TTS_PROC = proc
+                try:
+                    proc.wait(timeout=25)
+                except subprocess.TimeoutExpired:
+                    proc.terminate()
+                finally:
+                    with _TTS_LOCK:
+                        if _TTS_PROC is proc:
+                            _TTS_PROC = None
         finally:
             Path(p).unlink(missing_ok=True)
     except Exception:
         pass
+
+
+def run_omni_audio(
+    wav_bytes: bytes,
+    *,
+    on_status: Callable[[str], None] | None = None,
+    cancel_event: threading.Event | None = None,
+) -> dict[str, Any]:
+    """Send recorded Arabic/English WAV directly to local Qwen2.5-Omni-3B (bypasses external STT)."""
+    def emit(msg: str) -> None:
+        if on_status:
+            on_status(msg)
+
+    t_start = time.perf_counter()
+    if cancel_event and cancel_event.is_set():
+        return {"ok": False, "cancelled": True, "reply": "تم الإيقاف.", "steps": [], "decision": {"route": "audio"}, "mode": "omni", "elapsed_ms": 0.0}
+
+    emit("Qwen2.5-Omni-3B: listening directly to audio...")
+    try:
+        from ..engine import omni_local
+
+        reply, dt_ms = omni_local.ask_audio(wav_bytes, auto_start=True)
+        total_ms = round((time.perf_counter() - t_start) * 1000, 1)
+        return {
+            "ok": bool(reply),
+            "fast_path": True,
+            "reply": reply or "لم أتمكن من فهم التسجيل، جرّب مجدداً.",
+            "steps": [f"omni direct audio ({dt_ms:.0f} ms)"],
+            "decision": {"route": "audio_omni", "risk_prob": 0.04, "latency_ms": round(dt_ms, 1)},
+            "mode": "omni",
+            "elapsed_ms": total_ms,
+        }
+    except Exception as exc:
+        return {
+            "ok": False,
+            "reply": f"تعذّر تشغيل Qwen2.5-Omni-3B: {exc}",
+            "steps": [],
+            "decision": {"route": "audio_omni", "risk_prob": 0.0},
+            "mode": "omni",
+            "elapsed_ms": round((time.perf_counter() - t_start) * 1000, 1),
+        }
 
 
 def run_task(
@@ -806,7 +913,10 @@ def run_task(
             {"role": "user", "content": user_content},
         ]
 
-        brain_lbl = "Qwen3-VL 2B" if mode == "local" else "Gemini 3.1 Flash Lite"
+        brain_lbl = (
+            "Qwen2.5-Omni-3B" if mode == "omni"
+            else ("Qwen3-VL 2B" if mode == "local" else "Gemini 3.1 Flash Lite")
+        )
         emit(f"Step {step}/{max_steps}: thinking ({brain_lbl})...")
         try:
             act, dt_ms = call_vision_brain(messages, mode=mode)
