@@ -579,13 +579,13 @@ class SettingsWindow(Adw.PreferencesWindow):
         brain_page.add(brain_group)
         self._add_switch(
             brain_group, "brain", "opencode_follow_active",
-            "Follow active OpenCode session",
-            "Automatically sync Jarvis to whichever session is currently open in OpenCode",
+            "Auto-follow active OpenCode session",
+            "Off = isolated JARVIS RK 800 session (recommended) · On = sync with whichever tab is open in OpenCode",
         )
         self._add_switch(
             brain_group, "brain", "mediator_enabled",
-            "Voice relay mode",
-            "Translate casual speech into clean OpenCode prompts with quick spoken confirmation",
+            "Smart voice triage",
+            "Reply directly to greetings &amp; casual chat in &lt;1 s; delegate to OpenCode only on real tasks",
         )
         self._add_switch(
             brain_group, "brain", "zero_thinking",

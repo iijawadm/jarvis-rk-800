@@ -77,7 +77,7 @@ class Router:
         self.auto_router.reset_cooldowns()
 
     def active_session_info(self) -> dict:
-        follow = bool(self._brain_cfg().get("opencode_follow_active", True))
+        follow = bool(self._brain_cfg().get("opencode_follow_active", False))
         if follow:
             act = oc_brain.get_active_opencode_session()
             if act:
@@ -85,20 +85,30 @@ class Router:
                     "id": str(act.get("id") or ""),
                     "title": str(act.get("title") or "Active OpenCode Session"),
                     "follow_active": True,
+                    "dedicated": False,
                 }
-        pinned = str(self._brain_cfg().get("opencode_session_id") or "").strip() or (
-            oc_brain.load_shared_session_id() or ""
-        )
-        title = "Pinned Session"
-        if pinned:
+        cfg_pinned = str(self._brain_cfg().get("opencode_session_id") or "").strip()
+        if cfg_pinned:
+            title = "Pinned Session"
             for item in oc_brain.list_live_sessions(limit=25):
-                if item.get("id") == pinned:
+                if item.get("id") == cfg_pinned:
                     title = str(item.get("title") or title)
                     break
+            return {
+                "id": cfg_pinned,
+                "title": title,
+                "follow_active": False,
+                "dedicated": False,
+            }
+        # Dedicated single "JARVIS RK 800" OpenCode session
+        shared = oc_brain.load_shared_session_id() or ""
+        if not shared:
+            shared = oc_brain._find_existing_jarvis_session() or ""
         return {
-            "id": pinned,
-            "title": title if pinned else "No active OpenCode session",
-            "follow_active": follow,
+            "id": shared,
+            "title": f"{oc_brain.SESSION_TITLE} (Dedicated)",
+            "follow_active": False,
+            "dedicated": True,
         }
 
     # ------------------------------------------------------------------
@@ -311,6 +321,7 @@ class Router:
                 lang=lang,
                 session_title=stitle,
                 session_tail=tail,
+                laya_route=decision.route if decision is not None else "",
             )
             if cancel is not None and cancel.is_set():
                 return Reply(ok=False, source="mediator", error="cancelled")

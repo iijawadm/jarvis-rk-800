@@ -750,12 +750,12 @@ class JarvisApp(Adw.Application):
         oc_head.append(follow_lbl)
 
         self._oc_follow_switch = Gtk.Switch()
-        self._oc_follow_switch.set_active(bool(self.cfg.get("brain", {}).get("opencode_follow_active", True)))
+        self._oc_follow_switch.set_active(bool(self.cfg.get("brain", {}).get("opencode_follow_active", False)))
         self._oc_follow_switch.connect("notify::active", self._on_oc_follow_toggled)
         oc_head.append(self._oc_follow_switch)
         oc_card.append(oc_head)
 
-        self._oc_session_title = Gtk.Label(label="Syncing with OpenCode…", xalign=0, wrap=True)
+        self._oc_session_title = Gtk.Label(label="JARVIS RK 800 (Dedicated)", xalign=0, wrap=True)
         self._oc_session_title.add_css_class("title-3")
         oc_card.append(self._oc_session_title)
 
@@ -765,7 +765,10 @@ class JarvisApp(Adw.Application):
 
         picker_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         picker_row.set_margin_top(4)
-        self._oc_dropdown = Gtk.DropDown.new_from_strings(["Auto-follow active session"])
+        self._oc_dropdown = Gtk.DropDown.new_from_strings([
+            "Jarvis Dedicated Session (JARVIS RK 800)",
+            "Auto-follow active OpenCode session",
+        ])
         self._oc_dropdown.set_hexpand(True)
         self._oc_dropdown.connect("notify::selected", self._on_oc_dropdown_selected)
         picker_row.append(self._oc_dropdown)
@@ -837,15 +840,25 @@ class JarvisApp(Adw.Application):
                     from ..engine.brains import opencode as oc_brain
 
                     items = oc_brain.list_live_sessions(limit=20)
-                    act = oc_brain.get_active_opencode_session()
-                    if act and not active:
-                        active = {
-                            "id": act.get("id", ""),
-                            "title": act.get("title", ""),
-                            "follow_active": bool(
-                                self.cfg.get("brain", {}).get("opencode_follow_active", True)
-                            ),
-                        }
+                    follow_cfg = bool(self.cfg.get("brain", {}).get("opencode_follow_active", False))
+                    if not active:
+                        if follow_cfg:
+                            act = oc_brain.get_active_opencode_session()
+                            if act:
+                                active = {
+                                    "id": act.get("id", ""),
+                                    "title": act.get("title", ""),
+                                    "follow_active": True,
+                                    "dedicated": False,
+                                }
+                        else:
+                            sid = oc_brain.load_shared_session_id() or ""
+                            active = {
+                                "id": sid,
+                                "title": f"{oc_brain.SESSION_TITLE} (Dedicated)",
+                                "follow_active": False,
+                                "dedicated": True,
+                            }
                 except Exception:
                     pass
             GLib.idle_add(self._apply_sessions_list, items, active)
@@ -859,16 +872,20 @@ class JarvisApp(Adw.Application):
             return False
         self._updating_oc_ui = True
         try:
-            labels = ["Auto-follow active session"]
-            sel_idx = 0
-            follow = bool(active.get("follow_active", True))
+            labels = [
+                "Jarvis Dedicated Session (JARVIS RK 800)",
+                "Auto-follow active OpenCode session",
+            ]
+            follow = bool(active.get("follow_active", False))
+            dedicated = bool(active.get("dedicated", not follow and not str(self.cfg.get("brain", {}).get("opencode_session_id") or "")))
             active_id = str(active.get("id") or "")
-            for idx, it in enumerate(items, start=1):
+            sel_idx = 1 if follow else 0
+            for idx, it in enumerate(items, start=2):
                 sid = str(it.get("id") or "")
                 title = str(it.get("title") or sid)[:52]
                 short_id = sid[-8:] if len(sid) > 8 else sid
                 labels.append(f"{title}  ({short_id})")
-                if not follow and sid == active_id:
+                if not follow and not dedicated and sid == active_id:
                     sel_idx = idx
             self._oc_dropdown.set_model(Gtk.StringList.new(labels))
             self._oc_dropdown.set_selected(sel_idx)
@@ -880,14 +897,15 @@ class JarvisApp(Adw.Application):
         if not info:
             return
         sid = str(info.get("id") or "")
-        title = str(info.get("title") or "No active session")
-        follow = bool(info.get("follow_active", True))
+        title = str(info.get("title") or "JARVIS RK 800 (Dedicated)")
+        follow = bool(info.get("follow_active", False))
+        dedicated = bool(info.get("dedicated", False))
         if self._oc_session_title is not None:
             self._oc_session_title.set_text(title)
         if self._oc_session_id_lbl is not None:
-            mode = "Auto-Follow" if follow else "Pinned"
+            mode = "Auto-Follow Active" if follow else ("Dedicated Jarvis" if dedicated else "Pinned")
             self._oc_session_id_lbl.set_text(
-                f"{mode} · {sid}" if sid else f"{mode} · Open any session in OpenCode"
+                f"{mode} · {sid}" if sid else f"{mode} · Isolated from coding sessions"
             )
         if self._oc_follow_switch is not None and not self._updating_oc_ui:
             self._updating_oc_ui = True
@@ -899,19 +917,20 @@ class JarvisApp(Adw.Application):
             return
         follow = bool(sw.get_active())
         self.cfg.setdefault("brain", {})["opencode_follow_active"] = follow
-        sid = ""
-        if not follow and self._oc_sessions:
-            sid = str(self._oc_sessions[0].get("id") or "")
-        self._send_select_session(follow, sid)
+        self.cfg.setdefault("brain", {})["opencode_session_id"] = ""
+        self._send_select_session(follow, "")
 
     def _on_oc_dropdown_selected(self, dd: Gtk.DropDown, _pspec) -> None:
         if self._updating_oc_ui:
             return
         idx = int(dd.get_selected())
-        if idx <= 0:
+        if idx == 0:
+            self._send_select_session(False, "")
+            return
+        if idx == 1:
             self._send_select_session(True, "")
             return
-        pos = idx - 1
+        pos = idx - 2
         if 0 <= pos < len(self._oc_sessions):
             sid = str(self._oc_sessions[pos].get("id") or "")
             self._send_select_session(False, sid)

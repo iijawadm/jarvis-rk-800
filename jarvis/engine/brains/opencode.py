@@ -342,7 +342,7 @@ class OpenCodeBrain:
         return bool(self.cfg.get("brain", {}).get("opencode_auto_approve", True))
 
     def _follow_active(self) -> bool:
-        return bool(self.cfg.get("brain", {}).get("opencode_follow_active", True))
+        return bool(self.cfg.get("brain", {}).get("opencode_follow_active", False))
 
     def _pinned_session(self) -> str | None:
         if self._is_ephemeral():

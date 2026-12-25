@@ -281,7 +281,7 @@ class Engine:
                 "items": oc_brain.list_live_sessions(limit=20),
             })
         elif cmd == "select_session":
-            follow = bool(msg.get("follow_active", True))
+            follow = bool(msg.get("follow_active", False))
             sid = str(msg.get("session_id") or "").strip()
             self.cfg.setdefault("brain", {})["opencode_follow_active"] = follow
             self.cfg.setdefault("brain", {})["opencode_session_id"] = "" if follow else sid
